@@ -4,6 +4,7 @@ import { Inter, Unbounded } from "next/font/google";
 import { StoreFooter } from "@/components/store/store-footer";
 import { StoreHeader } from "@/components/store/store-header";
 import { storeAnnouncement } from "@/lib/server/store-catalog";
+import { publicOrigin } from "@/lib/site-url";
 import "./globals.css";
 
 const inter = Inter({
@@ -19,6 +20,7 @@ const display = Unbounded({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(publicOrigin(process.env.NEXT_PUBLIC_SITE_URL, "http://localhost:3001")),
   title: "Zaroori",
   description: "Household essentials, priced in rupees.",
 };

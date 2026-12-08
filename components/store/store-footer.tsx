@@ -2,9 +2,10 @@ import Link from "next/link";
 
 import { Wordmark } from "@/components/brand/logo";
 import { NAV } from "@/lib/store/nav";
+import { linkedOrigin } from "@/lib/site-url";
 
 export function StoreFooter() {
-  const dashboard = process.env.NEXT_PUBLIC_DASHBOARD_URL ?? "http://localhost:3000/home";
+  const dashboard = linkedOrigin(process.env.NEXT_PUBLIC_DASHBOARD_URL, "http://localhost:3000/home");
 
   return (
     <footer className="mt-auto border-t border-brand-ink/10 bg-white">
@@ -32,7 +33,9 @@ export function StoreFooter() {
             <li><Link href="/checkout" className="hover:underline">Checkout</Link></li>
             <li><Link href="/delivery" className="hover:underline">How delivery works</Link></li>
             <li><Link href="/order" className="hover:underline">Check an order</Link></li>
-            <li><a href={dashboard} className="text-brand-ink/50 hover:text-brand-ink">Team</a></li>
+            {dashboard && (
+              <li><a href={dashboard} className="text-brand-ink/50 hover:text-brand-ink">Team</a></li>
+            )}
           </ul>
         </div>
       </div>
