@@ -1,0 +1,45 @@
+import type { Metadata, Viewport } from "next";
+import { Inter, Unbounded } from "next/font/google";
+
+import { StoreFooter } from "@/components/store/store-footer";
+import { StoreHeader } from "@/components/store/store-header";
+import { storeAnnouncement } from "@/lib/server/store-catalog";
+import "./globals.css";
+
+const inter = Inter({
+  variable: "--font-inter",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+const display = Unbounded({
+  variable: "--font-display",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: "Zaroori",
+  description: "Household essentials, priced in rupees.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#E5F33C",
+  width: "device-width",
+  initialScale: 1,
+};
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const announcement = await storeAnnouncement();
+  return (
+    <html lang="en" className={`${inter.variable} ${display.variable} antialiased`}>
+      <body className="bg-brand-paper font-sans text-brand-ink">
+        <div className="flex min-h-dvh flex-col">
+          <StoreHeader announcement={announcement} />
+          <main className="flex-1">{children}</main>
+          <StoreFooter />
+        </div>
+      </body>
+    </html>
+  );
+}

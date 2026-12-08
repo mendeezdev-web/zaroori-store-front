@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  /* shortcut: Unbounded stands in for licensed Monument Extended, point --font-serif at a local face when the files are in store/fonts */
+  --font-serif: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  --color-brand-yellow: #e5f33c;
+  --color-brand-ink: #040404;
+  --color-brand-paper: #f9f9f9;
+  --shadow-lift: 0 2px 4px rgb(4 4 4 / 0.04), 0 12px 24px -8px rgb(4 4 4 / 0.14);
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  font-feature-settings: "cv11", "ss01";
+}
+
+::selection {
+  background: var(--color-brand-yellow);
+  color: var(--color-brand-ink);
+}
+
+/* 1120 until a normal laptop, then open up so a 2500px screen is not a narrow column. */
+.store-wrap {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 1120px;
+  padding-inline: 1.25rem;
+}
+
+@media (min-width: 768px) {
+  .store-wrap {
+    padding-inline: 2rem;
+  }
+}
+
+@media (min-width: 1600px) {
+  .store-wrap {
+    max-width: 1440px;
+  }
+}
+
+@media (min-width: 2200px) {
+  .store-wrap {
+    max-width: 1920px;
+  }
+}
