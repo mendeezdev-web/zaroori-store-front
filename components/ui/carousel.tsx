@@ -57,6 +57,7 @@ export function Carousel({
 
   useEffect(() => {
     if (!api) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the slider once it exists, to set the arrow buttons
     onSelect(api);
     api.on("reInit", onSelect);
     api.on("select", onSelect);

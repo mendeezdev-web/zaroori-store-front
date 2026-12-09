@@ -101,6 +101,7 @@ export function CheckoutView() {
 
   useEffect(() => {
     const cart = readCart();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the basket and note live in the browser, so they can only be read after the page has loaded
     setNote(readNote());
     if (cart.length === 0) {
       setEmpty(true);

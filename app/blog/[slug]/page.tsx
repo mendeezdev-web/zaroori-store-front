@@ -17,7 +17,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
       {post.excerpt && <p className="mt-5 max-w-2xl text-base text-brand-ink/60">{post.excerpt}</p>}
       {post.imageUrl && (
         // Signed storage URL, not a layout image.
-        // eslint-disable-next-line @next/next/no-img-element
+         
         <img src={post.imageUrl} alt="" className="mt-10 max-h-[28rem] w-full rounded-2xl object-cover" />
       )}
       <div className="mt-10 max-w-2xl whitespace-pre-wrap text-sm leading-relaxed text-brand-ink/80">{post.body}</div>

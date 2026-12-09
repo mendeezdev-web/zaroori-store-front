@@ -15,6 +15,7 @@ export function CartView() {
   const [products, setProducts] = useState<StoreProduct[] | null>(null);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the basket lives in the browser, so it can only be read after the page has loaded
     setLines(readCart());
     return subscribeCart(() => setLines(readCart()));
   }, [count]);

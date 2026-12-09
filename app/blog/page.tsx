@@ -16,7 +16,7 @@ export default async function BlogPage() {
             <Link href={`/blog/${post.slug}`} className="grid gap-4 md:grid-cols-[16rem_1fr] md:items-center">
               {post.imageUrl && (
                 // Signed storage URL, not a layout image.
-                // eslint-disable-next-line @next/next/no-img-element
+                 
                 <img src={post.imageUrl} alt="" className="h-44 w-full rounded-2xl object-cover" />
               )}
               <span>
