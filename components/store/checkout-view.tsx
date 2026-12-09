@@ -5,7 +5,9 @@ import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes } fr
 
 import { clearCart, readCart, readNote, type CartLine } from "@/lib/store/cart";
 import { Price } from "@/components/store/price";
+import { arrivedFrom, campaign } from "@/components/store/visit-beacon";
 import { rupees } from "@/lib/store/money";
+import { trackPixel } from "@/lib/store/pixels";
 import type { StoreProduct } from "@/lib/server/store-catalog";
 
 const METHODS = [
@@ -53,7 +55,11 @@ export function CheckoutView() {
   const [lines, setLines] = useState<Array<{ line: CartLine; product: StoreProduct | null }>>([]);
   const [note, setNote] = useState("");
   const [empty, setEmpty] = useState(false);
-  const [placed, setPlaced] = useState<{ number: string; total: number | null } | null>(null);
+  const [placed, setPlaced] = useState<{ number: string; total: number | null; due: number | null; giftApplied: number; giftError: string | null; instructions: string | null } | null>(null);
+  const [giftInput, setGiftInput] = useState("");
+  const [gift, setGift] = useState<{ code: string; balance: number } | null>(null);
+  const [giftError, setGiftError] = useState<string | null>(null);
+  const [giftPending, setGiftPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -129,8 +135,26 @@ export function CheckoutView() {
     }).catch(() => undefined);
   };
 
+  const checkGift = () => {
+    const wanted = giftInput.trim();
+    setGiftError(null);
+    setGift(null);
+    if (!wanted) return;
+    setGiftPending(true);
+    fetch("/api/store/gift-card", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: wanted }) })
+      .then(async (res) => {
+        const body = (await res.json()) as { code?: string; balance?: number; error?: string };
+        if (!res.ok || !body.code) throw new Error(body.error || "Could not check that gift card.");
+        setGift({ code: body.code, balance: Number(body.balance) });
+      })
+      .catch((err: unknown) => setGiftError(err instanceof Error ? err.message : "Could not check that gift card."))
+      .finally(() => setGiftPending(false));
+  };
+
   const methods = quote?.methods?.length ? METHODS.filter((item) => quote.methods.includes(item.id)) : METHODS;
   const total = quote ? quote.total : productTotal;
+  const giftPays = gift ? Math.min(gift.balance, total) : 0;
+  const toPay = total - giftPays;
 
   if (placed) {
     return (
@@ -138,11 +162,26 @@ export function CheckoutView() {
         <p className="text-[11px] font-medium tracking-[0.18em] text-brand-ink/45 uppercase">Order placed</p>
         <h1 className="mt-3 font-serif text-5xl tracking-tight">{placed.number}</h1>
         {placed.total != null && <p className="mt-3 text-lg">Total {rupees(placed.total)}</p>}
+        {placed.giftApplied > 0 && (
+          <p className="mt-1 text-brand-ink/65">
+            Your gift card paid {rupees(placed.giftApplied)}. {placed.due != null && placed.due > 0 ? `${rupees(placed.due)} is left to pay.` : "Nothing is left to pay."}
+          </p>
+        )}
+        {placed.giftError && <p role="alert" className="mt-3 max-w-md text-sm text-destructive">{placed.giftError}</p>}
         <p className="mt-4 max-w-md text-brand-ink/65">
-          {method === "cod"
-            ? "The team can see this order. Stock for these pieces has been taken off the shelf. Pay the rider in cash when it arrives."
-            : "The team can see this order. Stock for these pieces has been taken off the shelf. We pack after the payment is confirmed."}
+          {placed.due === 0
+            ? "The team can see this order. Stock for these pieces has been taken off the shelf. It is paid, so we will pack it next."
+            : method === "cod"
+              ? "The team can see this order. Stock for these pieces has been taken off the shelf. Pay the rider in cash when it arrives."
+              : "The team can see this order. Stock for these pieces has been taken off the shelf. We pack after the payment is confirmed."}
         </p>
+        {placed.instructions && placed.due !== 0 && (
+          <div className="mt-6 max-w-md rounded-2xl bg-white p-5 ring-1 ring-brand-ink/10">
+            <p className="text-[11px] font-medium tracking-[0.18em] text-brand-ink/45 uppercase">How to pay</p>
+            <p className="mt-2 text-sm leading-relaxed whitespace-pre-line">{placed.instructions}</p>
+            {method !== "cod" && <p className="mt-3 text-sm text-brand-ink/65">After paying, open “Check this order” and enter the transaction number so we can match your payment.</p>}
+          </div>
+        )}
         <div className="mt-8 flex flex-wrap gap-3">
           <Link href={`/order?number=${encodeURIComponent(placed.number)}`} className="inline-flex h-12 items-center rounded-full bg-brand-ink px-6 text-sm font-medium text-white">
             Check this order
@@ -189,10 +228,14 @@ export function CheckoutView() {
               city: canQuote ? city : "",
               code: canQuote ? code : "",
               checkout: checkoutId(),
+              email: data.get("email") ?? "",
+              gift: gift?.code ?? "",
+              referrer: arrivedFrom(),
+              utm: campaign(),
             }),
           })
             .then(async (res) => {
-              const body = (await res.json()) as { number?: string; total?: number; error?: string };
+              const body = (await res.json()) as { number?: string; total?: number; error?: string; due?: number; gift_applied?: number; gift_error?: string | null; instructions?: string | null };
               if (!res.ok || !body.number) throw new Error(body.error || "Could not place the order");
               clearCart();
               try {
@@ -200,7 +243,15 @@ export function CheckoutView() {
               } catch {
                 // Private browsing. Nothing was kept.
               }
-              setPlaced({ number: body.number, total: body.total == null ? null : Number(body.total) });
+              trackPixel("Purchase", { value: body.total == null ? undefined : Number(body.total), id: body.number });
+              setPlaced({
+                number: body.number,
+                total: body.total == null ? null : Number(body.total),
+                due: body.due == null ? null : Number(body.due),
+                giftApplied: Number(body.gift_applied ?? 0),
+                giftError: body.gift_error ?? null,
+                instructions: body.instructions ?? null,
+              });
             })
             .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not place the order"))
             .finally(() => setPending(false));
@@ -213,6 +264,10 @@ export function CheckoutView() {
         <div className="grid gap-4">
           <Field label="Name" name="name" autoComplete="name" />
           <Field label="Phone" name="phone" autoComplete="tel" inputMode="tel" onBlur={saveCheckout} />
+          <label className="grid gap-2 text-sm font-medium">
+            <span>Email <span className="font-normal text-brand-ink/50">(optional, for order updates)</span></span>
+            <input name="email" type="email" autoComplete="email" maxLength={120} className="h-12 rounded-full border border-brand-ink/10 bg-white px-4 font-normal outline-none focus:border-brand-ink" />
+          </label>
           {canQuote && (
             <label className="grid gap-2 text-sm font-medium">
               City
@@ -250,7 +305,7 @@ export function CheckoutView() {
         </fieldset>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <button type="submit" disabled={pending || items.length === 0} className="h-12 rounded-full bg-brand-yellow text-sm font-semibold text-brand-ink disabled:opacity-60">
-          {pending ? "Placing…" : `Place order · ${rupees(total)}`}
+          {pending ? "Placing…" : `Place order · ${rupees(toPay)}`}
         </button>
         <p className="text-sm leading-relaxed text-brand-ink/55">The order is saved for the team. The payment method is recorded. Stock comes off the product until the order is cancelled.</p>
       </form>
@@ -293,15 +348,49 @@ export function CheckoutView() {
           </div>
         )}
 
+        {canQuote && (
+          <div className="mt-4">
+            <label htmlFor="gift-card" className="text-sm font-medium">Gift card</label>
+            <div className="mt-2 flex gap-2">
+              <input
+                id="gift-card"
+                value={giftInput}
+                maxLength={40}
+                autoComplete="off"
+                autoCapitalize="characters"
+                onChange={(e) => setGiftInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    checkGift();
+                  }
+                }}
+                className="h-10 min-w-0 flex-1 rounded-full border border-brand-ink/10 bg-brand-paper px-4 text-sm uppercase outline-none focus:border-brand-ink"
+              />
+              <button type="button" disabled={giftPending} className="h-10 rounded-full border border-brand-ink/15 px-4 text-sm font-medium disabled:opacity-60" onClick={checkGift}>
+                {giftPending ? "Checking…" : "Apply"}
+              </button>
+            </div>
+            {giftError && <p role="alert" className="mt-2 text-sm text-destructive">{giftError}</p>}
+            {gift && (
+              <p role="status" className="mt-2 text-sm text-brand-ink/70">
+                {rupees(gift.balance)} on this card.{" "}
+                <button type="button" className="underline underline-offset-2" onClick={() => { setGift(null); setGiftInput(""); }}>Remove</button>
+              </p>
+            )}
+          </div>
+        )}
+
         {quote && (
           <dl className="mt-5 grid gap-2 border-t border-brand-ink/10 pt-4 text-sm">
             <Row label="Subtotal" value={rupees(quote.subtotal)} />
             {quote.discount > 0 && <Row label={quote.discount_code ?? quote.discount_title ?? "Discount"} value={`− ${rupees(quote.discount)}`} />}
             <Row label="Delivery" value={quote.shipping > 0 ? rupees(quote.shipping) : "Free"} />
             {quote.tax > 0 && <Row label={quote.tax_included ? `Includes tax (${quote.tax_percent}%)` : `Tax (${quote.tax_percent}%)`} value={rupees(quote.tax)} />}
+            {giftPays > 0 && <Row label="Gift card" value={`− ${rupees(giftPays)}`} />}
           </dl>
         )}
-        <p className="mt-4 font-serif text-4xl tracking-tight">{rupees(total)}</p>
+        <p className="mt-4 font-serif text-4xl tracking-tight">{rupees(toPay)}</p>
         <Link href="/cart" className="mt-4 inline-block text-sm underline decoration-brand-yellow decoration-2 underline-offset-4">
           Edit cart
         </Link>

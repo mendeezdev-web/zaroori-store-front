@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { Minus, Plus } from "lucide-react";
 
 import { addToCart } from "@/lib/store/cart";
+import { trackPixel } from "@/lib/store/pixels";
 
-export function AddToCart({ code, stock }: { code: string; stock: number }) {
+export function AddToCart({ code, stock, price }: { code: string; stock: number; price?: number }) {
   const router = useRouter();
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
@@ -28,6 +29,7 @@ export function AddToCart({ code, stock }: { code: string; stock: number }) {
         className="h-12 flex-1 rounded-full bg-brand-ink text-sm font-medium text-white disabled:opacity-40"
         onClick={() => {
           addToCart(code, qty);
+          trackPixel("AddToCart", price == null ? {} : { value: price * qty });
           setAdded(true);
           router.push("/cart");
         }}

@@ -1,3 +1,4 @@
+import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
 import { Truck, Wallet, Warehouse } from "lucide-react";
 
@@ -6,7 +7,9 @@ import { ProductCard, ProductMedia } from "@/components/store/product-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { StoreCategory, StoreProduct } from "@/lib/server/store-catalog";
+import { PlainText } from "@/components/store/plain-text";
 import { CATEGORY_PHOTO } from "@/lib/store/category-photos";
+import type { HomeConfig, HomeSection } from "@/lib/store/extras";
 import { shopHref } from "@/lib/store/nav";
 
 const SERVICES = [
@@ -28,20 +31,25 @@ const NOTES = [
   { icon: Truck, title: "Order by phone", body: "Leave a number at checkout. JazzCash, EasyPaisa, or card is recorded with the order." },
 ];
 
-export function HomeLanding({ products, categories }: { products: StoreProduct[]; categories: StoreCategory[] }) {
+export function HomeLanding({ products, categories, home, collection }: {
+  products: StoreProduct[];
+  categories: StoreCategory[];
+  /** What the home page shows and in what order, set in the dashboard under Online Store, Theme. */
+  home: HomeConfig;
+  collection: { slug: string; title: string; products: StoreProduct[] } | null;
+}) {
   const featured = products[0];
   const promos = products.slice(1, 3);
   const onSale = products.filter((product) => product.compare_at != null).slice(0, 4);
 
-  return (
-    <div>
+  const hero = (
       <section className="store-wrap pt-4 md:pt-6">
         <div className="relative isolate min-h-[32rem] overflow-hidden rounded-[1.6rem] md:min-h-[38rem] min-[2200px]:min-h-[44rem]">
           <img src="/landing/hero-home.jpg" alt="" className="absolute inset-0 size-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-brand-ink/80 via-brand-ink/25 to-brand-ink/10" />
           <div className="relative flex min-h-[32rem] flex-col justify-end p-5 sm:p-8 md:min-h-[38rem] md:p-12 min-[2200px]:min-h-[44rem]">
-            <p className="text-[11px] font-medium tracking-[0.18em] text-white/70 uppercase">Marketplace</p>
-            <h1 className="mt-3 max-w-[12ch] font-serif text-5xl leading-[0.95] tracking-tight text-white sm:text-6xl md:text-7xl">Find it. Order it.</h1>
+            <p className="text-[11px] font-medium tracking-[0.18em] text-white/70 uppercase">{home.eyebrow}</p>
+            <h1 className="mt-3 max-w-[12ch] font-serif text-5xl leading-[0.95] tracking-tight text-white sm:text-6xl md:text-7xl">{home.title}</h1>
             <form action="/shop" className="mt-6 flex max-w-xl items-center rounded-full bg-white p-1 shadow-lift">
               <input name="q" placeholder="Search the market" aria-label="Search products" className="h-12 min-w-0 flex-1 bg-transparent px-4 text-base outline-none" />
               <Button type="submit" size="lg">Search</Button>
@@ -49,7 +57,10 @@ export function HomeLanding({ products, categories }: { products: StoreProduct[]
           </div>
         </div>
       </section>
+  );
 
+  const blocks: Record<HomeSection, ReactNode> = {
+    services: (
       <section className="store-wrap mt-4">
         <ul className="grid grid-cols-2 gap-2 rounded-[1.4rem] bg-white p-3 ring-1 ring-brand-ink/10 sm:grid-cols-4">
           {SERVICES.map((item) => (
@@ -60,8 +71,8 @@ export function HomeLanding({ products, categories }: { products: StoreProduct[]
           ))}
         </ul>
       </section>
-
-      {onSale.length > 0 && (
+    ),
+    sale: onSale.length > 0 && (
         <section className="store-wrap mt-10 md:mt-14">
           <div className="flex items-end justify-between gap-4">
             <h2 className="font-serif text-3xl tracking-tight md:text-4xl">On sale</h2>
@@ -73,9 +84,8 @@ export function HomeLanding({ products, categories }: { products: StoreProduct[]
             ))}
           </div>
         </section>
-      )}
-
-      {categories.length > 0 && (
+      ),
+    departments: categories.length > 0 && (
         <section className="store-wrap mt-10 md:mt-14">
           <div className="flex items-end justify-between gap-4">
             <h2 className="font-serif text-3xl tracking-tight md:text-4xl">Departments</h2>
@@ -101,9 +111,8 @@ export function HomeLanding({ products, categories }: { products: StoreProduct[]
             })}
           </div>
         </section>
-      )}
-
-      {featured && (
+      ),
+    window: featured && (
         <section className="store-wrap mt-14">
           <h2 className="font-serif text-3xl tracking-tight md:text-4xl">In the window</h2>
           <div className="mt-5 grid overflow-hidden rounded-[1.6rem] bg-white ring-1 ring-brand-ink/10 md:grid-cols-2">
@@ -121,9 +130,8 @@ export function HomeLanding({ products, categories }: { products: StoreProduct[]
             </div>
           </div>
         </section>
-      )}
-
-      {promos.length > 0 && (
+      ),
+    promos: promos.length > 0 && (
         <section className="store-wrap mt-6 grid gap-3 sm:grid-cols-2">
           {promos.map((product) => (
             <Link key={product.code} href={`/shop/${encodeURIComponent(product.code)}`} className="group relative block min-h-64 overflow-hidden rounded-[1.6rem] md:min-h-80">
@@ -136,9 +144,21 @@ export function HomeLanding({ products, categories }: { products: StoreProduct[]
             </Link>
           ))}
         </section>
-      )}
-
-      {categories.map((category) => {
+      ),
+    collection: collection && collection.products.length > 0 && (
+      <section className="store-wrap mt-14">
+        <div className="flex items-end justify-between gap-4">
+          <h2 className="font-serif text-3xl tracking-tight md:text-4xl">{collection.title}</h2>
+          <Link href={`/collections/${collection.slug}`} className="text-sm underline decoration-brand-yellow decoration-2 underline-offset-4">See all</Link>
+        </div>
+        <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4 min-[2200px]:grid-cols-6">
+          {collection.products.slice(0, 8).map((product) => (
+            <ProductCard key={product.code} product={product} />
+          ))}
+        </div>
+      </section>
+    ),
+    by_department: categories.map((category) => {
         const items = products.filter((product) => product.category === category.name);
         if (items.length === 0) return null;
         return (
@@ -154,8 +174,8 @@ export function HomeLanding({ products, categories }: { products: StoreProduct[]
             </div>
           </section>
         );
-      })}
-
+      }),
+    all_products: (
       <section className="store-wrap mt-14">
         <h2 className="font-serif text-3xl tracking-tight md:text-4xl">On the floor</h2>
         {products.length === 0 ? (
@@ -168,7 +188,16 @@ export function HomeLanding({ products, categories }: { products: StoreProduct[]
           </div>
         )}
       </section>
-
+    ),
+    text: home.textBody.trim() !== "" && (
+      <section className="store-wrap mt-14">
+        <div className="rounded-[1.4rem] bg-white p-6 ring-1 ring-brand-ink/10 md:p-10">
+          {home.textTitle && <h2 className="font-serif text-3xl tracking-tight md:text-4xl">{home.textTitle}</h2>}
+          <div className="mt-4 max-w-2xl"><PlainText body={home.textBody} /></div>
+        </div>
+      </section>
+    ),
+    steps: (
       <section className="store-wrap mt-14">
         <div className="flex items-end justify-between gap-4">
           <h2 className="font-serif text-3xl tracking-tight md:text-4xl">How an order starts</h2>
@@ -184,21 +213,23 @@ export function HomeLanding({ products, categories }: { products: StoreProduct[]
           ))}
         </ol>
       </section>
-
+    ),
+    cta: (
       <section className="store-wrap mt-14">
         <div className="relative isolate min-h-64 overflow-hidden rounded-[1.6rem] md:min-h-80">
           <img src="/landing/hero-home.jpg" alt="" className="absolute inset-0 size-full object-cover" />
           <div className="absolute inset-0 bg-brand-ink/55" />
           <div className="relative flex min-h-64 flex-col items-start justify-end p-6 text-white md:min-h-80 md:p-12">
-            <h2 className="max-w-[16ch] font-serif text-4xl tracking-tight md:text-5xl">The rest of the shelf is in the shop.</h2>
-            <Link href="/shop" className="mt-6 inline-flex h-12 items-center rounded-full bg-brand-yellow px-6 text-sm font-semibold text-brand-ink">
-              Open the shop
+            <h2 className="max-w-[16ch] font-serif text-4xl tracking-tight md:text-5xl">{home.ctaTitle}</h2>
+            <Link href={home.ctaHref} className="mt-6 inline-flex h-12 items-center rounded-full bg-brand-yellow px-6 text-sm font-semibold text-brand-ink">
+              {home.ctaLabel}
             </Link>
           </div>
         </div>
       </section>
-
-      <section className="store-wrap mt-14 grid gap-3 pb-16 md:grid-cols-3">
+    ),
+    notes: (
+      <section className="store-wrap mt-14 grid gap-3 md:grid-cols-3">
         {NOTES.map((note) => {
           const Icon = note.icon;
           return (
@@ -212,6 +243,15 @@ export function HomeLanding({ products, categories }: { products: StoreProduct[]
           );
         })}
       </section>
+    ),
+  };
+
+  return (
+    <div className="pb-16">
+      {hero}
+      {home.sections.filter((section) => section.on).map((section) => (
+        <Fragment key={section.key}>{blocks[section.key]}</Fragment>
+      ))}
     </div>
   );
 }

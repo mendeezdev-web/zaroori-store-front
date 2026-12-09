@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -5,14 +6,38 @@ import { AddToCart } from "@/components/store/add-to-cart";
 import { ProductCard, ProductMedia } from "@/components/store/product-card";
 import { getStoreProduct, listStoreProducts } from "@/lib/server/store-catalog";
 import { Price } from "@/components/store/price";
+import { PlainText } from "@/components/store/plain-text";
+import { ProductGallery } from "@/components/store/product-gallery";
+import { ProductReviews } from "@/components/store/product-reviews";
 import { productOptions } from "@/lib/server/store-content";
+import { productExtras, productReviews } from "@/lib/server/store-extras";
+import { storefront } from "@/lib/server/store-catalog";
+
+export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
+  const { code } = await params;
+  const product = await getStoreProduct(decodeURIComponent(code)).catch(() => null);
+  if (!product) return {};
+  const [extras, shop] = await Promise.all([productExtras(product.code), storefront()]);
+  const description = extras.seoDescription ?? (extras.description ? extras.description.replace(/\s+/g, " ").slice(0, 160) : undefined);
+  return {
+    title: extras.seoTitle ?? `${product.name} · ${shop.name}`,
+    description,
+    openGraph: { title: extras.seoTitle ?? product.name, description, images: product.image_url?.startsWith("/") ? [product.image_url] : undefined },
+  };
+}
 
 export default async function ProductPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   const product = await getStoreProduct(decodeURIComponent(code));
   if (!product) notFound();
 
-  const [sameCategory, options] = await Promise.all([listStoreProducts({ category: product.category }), productOptions(product.code)]);
+  const [sameCategory, options, extras, reviews] = await Promise.all([
+    listStoreProducts({ category: product.category }),
+    productOptions(product.code),
+    productExtras(product.code),
+    productReviews(product.code),
+  ]);
+  const photos = [product.image_url, ...extras.photos].filter((photo): photo is string => !!photo);
   const optionCodes = new Set(options.map((option) => option.code));
   const related = sameCategory.filter((p) => p.code !== product.code && !optionCodes.has(p.code)).slice(0, 3);
 
@@ -24,7 +49,11 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
         <Link href={`/shop?category=${encodeURIComponent(product.category)}`} className="hover:underline">{product.category}</Link>
       </p>
       <div className="mt-6 grid items-start gap-8 md:grid-cols-2 md:gap-14">
-        <ProductMedia product={product} className="aspect-[4/5] rounded-[1.6rem]" />
+        {photos.length > 1 ? (
+          <ProductGallery name={product.name} photos={photos} sale={product.compare_at != null} />
+        ) : (
+          <ProductMedia product={product} className="aspect-[4/5] rounded-[1.6rem]" />
+        )}
         <div className="md:pt-6">
           <p className="text-[11px] font-medium tracking-[0.18em] text-brand-ink/45 uppercase">{product.code}</p>
           <h1 className="mt-3 font-serif text-5xl leading-[1.02] tracking-tight">{product.name}</h1>
@@ -56,7 +85,8 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
               </ul>
             </nav>
           )}
-          <AddToCart code={product.code} stock={product.stock_qty} />
+          {extras.description && <div className="mt-6"><PlainText body={extras.description} /></div>}
+          <AddToCart code={product.code} stock={product.stock_qty} price={product.sell_price} />
           <dl className="mt-10 grid grid-cols-2 gap-4 border-t border-brand-ink/10 pt-6 text-sm">
             <div>
               <dt className="text-[11px] font-medium tracking-[0.16em] text-brand-ink/40 uppercase">Category</dt>
@@ -77,6 +107,7 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
           </dl>
         </div>
       </div>
+      <ProductReviews code={product.code} average={reviews.average} count={reviews.count} reviews={reviews.reviews} />
       {related.length > 0 && (
         <section className="mt-20">
           <h2 className="font-serif text-3xl tracking-tight">Also in {product.category}</h2>

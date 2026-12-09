@@ -1,5 +1,7 @@
 import { HomeLanding } from "@/components/store/home-landing";
 import { listStoreCategories, listStoreProducts } from "@/lib/server/store-catalog";
+import { getStoreCollection } from "@/lib/server/store-content";
+import { storeExtras } from "@/lib/server/store-extras";
 
 export default async function ShopHome() {
   let products: Awaited<ReturnType<typeof listStoreProducts>> = [];
@@ -17,5 +19,8 @@ export default async function ShopHome() {
     );
   }
 
-  return <HomeLanding products={products} categories={categories} />;
+  const { home } = await storeExtras();
+  const wanted = home.sections.some((section) => section.key === "collection" && section.on) && home.collection ? await getStoreCollection(home.collection) : null;
+  const collection = wanted ? { slug: wanted.collection.slug, title: wanted.collection.title, products: wanted.products } : null;
+  return <HomeLanding products={products} categories={categories} home={home} collection={collection} />;
 }

@@ -88,23 +88,35 @@ export async function getStorePage(slug: string): Promise<StorePage | null> {
 
 export type StoreCollection = { slug: string; title: string; description: string | null; count: number };
 
-type CollectionRow = { id: string; slug: string; title: string; description: string | null };
+type CollectionRow = { id: string; slug: string; title: string; description: string | null; rule?: unknown };
 
 async function collectionRows(): Promise<CollectionRow[]> {
   const storeId = await currentStoreId();
   if (!storeId) return [];
-  const { data, error } = await createAdminClient()
-    .from("collections")
-    .select("id, slug, title, description")
-    .eq("store_id", storeId)
-    .eq("published", true)
-    .order("title");
-  return error ? [] : ((data ?? []) as CollectionRow[]);
+  const read = (columns: string) => createAdminClient().from("collections").select(columns).eq("store_id", storeId).eq("published", true).order("title");
+  // The rule column arrives with the second database update.
+  const full = await read("id, slug, title, description, rule");
+  const { data, error } = full.error ? await read("id, slug, title, description") : full;
+  return error ? [] : ((data ?? []) as unknown as CollectionRow[]);
 }
 
-/** Product codes in a collection, in the order set in the dashboard. */
-async function collectionCodes(ids: string[]): Promise<Map<string, string[]>> {
+/** Product codes of a collection that fills itself by a rule. */
+async function ruleCodes(id: string): Promise<string[]> {
+  const admin = createAdminClient();
+  const { data, error } = await admin.rpc("collection_skus", { p_collection: id });
+  if (error || !Array.isArray(data) || data.length === 0) return [];
+  const rows = (data as { sku_id: string; position: number }[]).sort((a, b) => a.position - b.position);
+  const { data: skus } = await admin.from("skus").select("id, code").in("id", rows.map((row) => row.sku_id));
+  const codeById = new Map((skus ?? []).map((sku) => [sku.id as string, sku.code as string]));
+  return rows.flatMap((row) => codeById.get(row.sku_id) ?? []);
+}
+
+/** Product codes in each collection, in the order set in the dashboard. */
+async function collectionCodes(rows: CollectionRow[]): Promise<Map<string, string[]>> {
   const byCollection = new Map<string, string[]>();
+  const ruled = rows.filter((row) => row.rule != null);
+  await Promise.all(ruled.map(async (row) => { byCollection.set(row.id, await ruleCodes(row.id)); }));
+  const ids = rows.filter((row) => row.rule == null).map((row) => row.id);
   if (ids.length === 0) return byCollection;
   const { data, error } = await createAdminClient()
     .from("collection_items")
@@ -125,7 +137,7 @@ async function collectionCodes(ids: string[]): Promise<Map<string, string[]>> {
 export async function listStoreCollections(): Promise<StoreCollection[]> {
   try {
     const rows = await collectionRows();
-    const [codes, products] = await Promise.all([collectionCodes(rows.map((row) => row.id)), listStoreProducts()]);
+    const [codes, products] = await Promise.all([collectionCodes(rows), listStoreProducts()]);
     const onSite = new Set(products.map((product) => product.code));
     return rows.map((row) => ({
       slug: row.slug,
@@ -142,7 +154,7 @@ export async function getStoreCollection(slug: string): Promise<{ collection: St
   try {
     const row = (await collectionRows()).find((item) => item.slug === slug);
     if (!row) return null;
-    const [codes, all] = await Promise.all([collectionCodes([row.id]), listStoreProducts()]);
+    const [codes, all] = await Promise.all([collectionCodes([row]), listStoreProducts()]);
     const byCode = new Map(all.map((product) => [product.code, product]));
     const products = (codes.get(row.id) ?? []).flatMap((code) => byCode.get(code) ?? []);
     return { collection: { slug: row.slug, title: row.title, description: row.description, count: products.length }, products };

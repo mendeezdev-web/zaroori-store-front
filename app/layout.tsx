@@ -3,9 +3,11 @@ import { Inter, Unbounded } from "next/font/google";
 
 import { StoreFooter } from "@/components/store/store-footer";
 import { StoreHeader } from "@/components/store/store-header";
+import { Pixels } from "@/components/store/pixels";
 import { VisitBeacon } from "@/components/store/visit-beacon";
 import { storefront } from "@/lib/server/store-catalog";
 import { storeDetails, storeMenus } from "@/lib/server/store-content";
+import { storeExtras } from "@/lib/server/store-extras";
 import { publicOrigin } from "@/lib/site-url";
 import "./globals.css";
 
@@ -41,9 +43,17 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [shop, menus, details] = await Promise.all([storefront(), storeMenus(), storeDetails()]);
+  const [shop, menus, details, extras] = await Promise.all([storefront(), storeMenus(), storeDetails(), storeExtras()]);
+  // Colours set in the dashboard replace the built-in ones. Each is a checked #rrggbb value.
+  const colours = [
+    extras.theme.accent && `--color-brand-yellow:${extras.theme.accent}`,
+    extras.theme.ink && `--color-brand-ink:${extras.theme.ink}`,
+    extras.theme.paper && `--color-brand-paper:${extras.theme.paper}`,
+  ].filter(Boolean).join(";");
+  const hasPixels = Boolean(extras.pixels.meta || extras.pixels.ga4 || extras.pixels.tiktok);
   return (
     <html lang="en" className={`${inter.variable} ${display.variable} antialiased`}>
+      {colours && <head><style>{`:root{${colours}}`}</style></head>}
       <body className="bg-brand-paper font-sans text-brand-ink">
         <div className="flex min-h-dvh flex-col">
           <StoreHeader announcement={shop.announcement} name={shop.name} menu={menus.main} />
@@ -51,6 +61,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <StoreFooter menu={menus.footer} contact={{ email: details.contactEmail, phone: details.contactPhone, address: details.address }} />
         </div>
         <VisitBeacon />
+        {hasPixels && <Pixels ids={extras.pixels} />}
       </body>
     </html>
   );

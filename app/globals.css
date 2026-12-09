@@ -4,10 +4,14 @@
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   /* shortcut: Unbounded stands in for licensed Monument Extended, point --font-serif at a local face when the files are in store/fonts */
   --font-serif: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  --shadow-lift: 0 2px 4px rgb(4 4 4 / 0.04), 0 12px 24px -8px rgb(4 4 4 / 0.14);
+}
+
+/* Not inline: these stay CSS variables so a store can change its colours from the dashboard (Online Store, Theme). */
+@theme {
   --color-brand-yellow: #e5f33c;
   --color-brand-ink: #040404;
   --color-brand-paper: #f9f9f9;
-  --shadow-lift: 0 2px 4px rgb(4 4 4 / 0.04), 0 12px 24px -8px rgb(4 4 4 / 0.14);
 }
 
 :root {
