@@ -1,4 +1,48 @@
 import { Fragment, type ReactNode } from "react";
+
+/** A block the owner added in the dashboard: a picture banner, a piece of text or a video. Draws nothing until it is filled in. */
+function OwnBlock({ block }: { block: HomeBlock }) {
+  if (block.kind === "image") {
+    if (!block.image) return null;
+    const src = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/sku-photos/${block.image}`;
+    const picture = (
+      <span className="relative block overflow-hidden rounded-[1.4rem] bg-brand-ink/5">
+        <img src={src} alt={block.title || ""} loading="lazy" className="aspect-[5/2] w-full object-cover" />
+        {block.title && (
+          <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-6 pt-16 pb-6 font-serif text-2xl tracking-tight text-white md:text-4xl">{block.title}</span>
+        )}
+      </span>
+    );
+    return <section className="store-wrap mt-14">{block.href ? <Link href={block.href} className="block">{picture}</Link> : picture}</section>;
+  }
+  if (block.kind === "video") {
+    if (!block.video) return null;
+    return (
+      <section className="store-wrap mt-14">
+        {block.title && <h2 className="mb-4 font-serif text-3xl tracking-tight md:text-4xl">{block.title}</h2>}
+        <div className="overflow-hidden rounded-[1.4rem] bg-brand-ink">
+          <iframe
+            src={`https://www.youtube-nocookie.com/embed/${block.video}`}
+            title={block.title || "Video"}
+            loading="lazy"
+            allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+            referrerPolicy="strict-origin-when-cross-origin"
+            className="aspect-video w-full"
+          />
+        </div>
+      </section>
+    );
+  }
+  if (!block.body.trim()) return null;
+  return (
+    <section className="store-wrap mt-14">
+      <div className="rounded-[1.4rem] bg-white p-6 ring-1 ring-brand-ink/10 md:p-10">
+        {block.title && <h2 className="font-serif text-3xl tracking-tight md:text-4xl">{block.title}</h2>}
+        <div className="mt-4 max-w-2xl"><PlainText body={block.body} /></div>
+      </div>
+    </section>
+  );
+}
 import Link from "next/link";
 import { Truck, Wallet, Warehouse } from "lucide-react";
 
@@ -9,7 +53,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import type { StoreCategory, StoreProduct } from "@/lib/server/store-catalog";
 import { PlainText } from "@/components/store/plain-text";
 import { CATEGORY_PHOTO } from "@/lib/store/category-photos";
-import type { HomeConfig, HomeSection } from "@/lib/store/extras";
+import { blockKey, type HomeBlock, type HomeConfig, type HomeSection } from "@/lib/store/extras";
 import { shopHref } from "@/lib/store/nav";
 
 const SERVICES = [
@@ -249,9 +293,10 @@ export function HomeLanding({ products, categories, home, collection }: {
   return (
     <div className="pb-16">
       {hero}
-      {home.sections.filter((section) => section.on).map((section) => (
-        <Fragment key={section.key}>{blocks[section.key]}</Fragment>
-      ))}
+      {home.sections.filter((section) => section.on).map((section) => {
+        const own = home.blocks.find((block) => blockKey(block.id) === section.key);
+        return <Fragment key={section.key}>{own ? <OwnBlock block={own} /> : blocks[section.key as HomeSection]}</Fragment>;
+      })}
     </div>
   );
 }

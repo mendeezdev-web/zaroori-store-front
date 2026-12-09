@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) return NextResponse.json({ error: "Fill in your name, a star rating, your order number and phone." }, { status: 400 });
   const { error } = await createAdminClient().rpc("submit_store_review", {
-    p_store: storeSlug(),
+    p_store: await storeSlug(),
     p_code: parsed.data.code,
     p_number: parsed.data.number,
     p_phone: parsed.data.phone,

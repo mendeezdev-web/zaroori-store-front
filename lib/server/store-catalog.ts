@@ -6,6 +6,7 @@ import path from "node:path";
 import { shopName } from "@/lib/store/money";
 import { createAdminClient } from "@/lib/server/admin";
 import { SKU_PHOTO_BUCKET } from "@/lib/sku-photo";
+import { sharedDomain, storeSlug } from "@/lib/server/which-store";
 
 const BANNER = "Plain prices. Useful goods. For Pakistani homes.";
 
@@ -47,7 +48,7 @@ type Row = {
 
 export async function currentStoreId(): Promise<string | null> {
   const admin = createAdminClient();
-  const { data, error } = await admin.from("stores").select("id").eq("slug", storeSlug()).maybeSingle();
+  const { data, error } = await admin.from("stores").select("id").eq("slug", await storeSlug()).maybeSingle();
   if (error) {
     if (/stores|schema cache|does not exist/i.test(error.message)) return null;
     throw new Error(error.message);
@@ -210,16 +211,17 @@ export async function listStoreCategories(): Promise<StoreCategory[]> {
   return [...names].map((name) => ({ name, count: counts.get(name) ?? 0 })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export function storeSlug(): string {
-  return (process.env.STORE_SLUG || "zaroori").trim().toLowerCase();
-}
+// Which store a request is for lives in which-store.ts. Exported from here too because most callers already import it from this file.
+export { storeSlug };
 
 export async function storefront(): Promise<{ name: string; announcement: string }> {
-  const slug = storeSlug();
+  const slug = await storeSlug();
   try {
     const admin = createAdminClient();
     const { data, error } = await admin.from("stores").select("name, announcement").eq("slug", slug).maybeSingle();
     if (!error && data?.announcement) return { name: data.name, announcement: data.announcement };
+    // With stores sharing one website, an address with no store behind it must not borrow the old single-store banner.
+    if (!error && !data && sharedDomain()) return { name: "", announcement: "" };
     const legacy = await admin.from("store_settings").select("announcement").eq("id", 1).maybeSingle();
     if (!legacy.error && legacy.data?.announcement) return { name: "Zaroori", announcement: legacy.data.announcement };
   } catch {

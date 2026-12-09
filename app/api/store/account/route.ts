@@ -5,7 +5,7 @@ import { currentAccount, endSession, hashPassword, newToken, phoneKey, startSess
 import { createAdminClient } from "@/lib/server/admin";
 import { emailReady, sendEmail } from "@/lib/server/email";
 import { currentStoreId, storefront } from "@/lib/server/store-catalog";
-import { publicOrigin } from "@/lib/site-url";
+import { siteOrigin } from "@/lib/server/which-store";
 import { notReady } from "@/lib/store/content";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -123,7 +123,7 @@ export async function POST(request: Request) {
       const saved = await admin.from("customer_resets").insert({ token_hash: tokenHash(token), account_id: account.id, expires_at: new Date(Date.now() + 3_600_000).toISOString() });
       if (saved.error) return answer;
       const shop = await storefront();
-      const link = `${publicOrigin(process.env.NEXT_PUBLIC_SITE_URL, "http://localhost:3001")}/account/reset?token=${token}`;
+      const link = `${await siteOrigin()}/account/reset?token=${token}`;
       await sendEmail({
         to: account.email as string,
         subject: `Reset your password · ${shop.name}`,

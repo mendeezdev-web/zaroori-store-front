@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Send JSON." }, { status: 400, headers });
   }
   if (code.length < 4) return NextResponse.json({ error: "Enter the gift card code." }, { status: 400, headers });
-  const { data, error } = await createAdminClient().rpc("check_gift_card", { p_store: storeSlug(), p_code: code });
+  const { data, error } = await createAdminClient().rpc("check_gift_card", { p_store: await storeSlug(), p_code: code });
   if (error) return NextResponse.json({ error: notReady(error) ? "Gift cards are not available yet." : "Could not check that gift card." }, { status: 400, headers });
   const card = data as { error?: string; code?: string; balance?: number };
   if (card.error) return NextResponse.json({ error: card.error }, { status: 400, headers });

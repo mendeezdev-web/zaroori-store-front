@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     }
     if (/^[A-Za-z0-9_-]{8,64}$/.test(session)) {
       const admin = createAdminClient();
-      const base = { p_store: storeSlug(), p_session: session, p_path: path, p_referrer: referrer };
+      const base = { p_store: await storeSlug(), p_session: session, p_path: path, p_referrer: referrer };
       const { error } = await admin.rpc("track_store_visit", { ...base, p_utm: utm || null, p_city: city || null });
       // Before the second database update the function takes four values.
       if (error && notReady(error)) await admin.rpc("track_store_visit", base);

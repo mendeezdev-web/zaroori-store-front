@@ -18,7 +18,8 @@ export type HomeSection = (typeof HOME_SECTIONS)[number];
 export type HomeConfig = {
   eyebrow: string;
   title: string;
-  sections: { key: HomeSection; on: boolean }[];
+  sections: { key: HomeSection | BlockKey; on: boolean }[];
+  blocks: HomeBlock[];
   collection: string;
   textTitle: string;
   textBody: string;
@@ -31,6 +32,7 @@ export const HOME_DEFAULT: HomeConfig = {
   eyebrow: "Marketplace",
   title: "Find it. Order it.",
   sections: HOME_SECTIONS.map((key) => ({ key, on: key !== "collection" && key !== "text" })),
+  blocks: [],
   collection: "",
   textTitle: "",
   textBody: "",
@@ -43,20 +45,25 @@ export function readHome(value: unknown): HomeConfig {
   const raw = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   const text = (key: "eyebrow" | "title" | "ctaTitle" | "ctaLabel") => (typeof raw[key] === "string" && (raw[key] as string).trim() ? (raw[key] as string) : HOME_DEFAULT[key]);
   const saved = Array.isArray(raw.sections) ? (raw.sections as { key?: unknown; on?: unknown }[]) : [];
+  const blocks = readBlocks(raw.blocks).map((block) => ({ ...block, href: safeHref(block.href.trim()) ? block.href.trim() : "" }));
   const seen = new Set<string>();
   const sections: HomeConfig["sections"] = [];
   for (const item of saved) {
-    if (typeof item?.key === "string" && (HOME_SECTIONS as readonly string[]).includes(item.key) && !seen.has(item.key)) {
-      seen.add(item.key);
-      sections.push({ key: item.key as HomeSection, on: item.on !== false });
+    const known = typeof item?.key === "string" && ((HOME_SECTIONS as readonly string[]).includes(item.key) || blocks.some((block) => blockKey(block.id) === item.key));
+    if (known && !seen.has(item.key as string)) {
+      seen.add(item.key as string);
+      sections.push({ key: item.key as HomeSection | BlockKey, on: item.on !== false });
     }
   }
   for (const item of HOME_DEFAULT.sections) if (!seen.has(item.key)) sections.push(item);
+  // A block that lost its place in the order still shows, at the end.
+  for (const block of blocks) if (!seen.has(blockKey(block.id))) sections.push({ key: blockKey(block.id), on: true });
   const href = typeof raw.ctaHref === "string" && safeHref(raw.ctaHref.trim()) ? raw.ctaHref.trim() : HOME_DEFAULT.ctaHref;
   return {
     eyebrow: text("eyebrow"),
     title: text("title"),
     sections,
+    blocks,
     collection: typeof raw.collection === "string" ? raw.collection : "",
     textTitle: typeof raw.textTitle === "string" ? raw.textTitle : "",
     textBody: typeof raw.textBody === "string" ? raw.textBody : "",
@@ -66,13 +73,13 @@ export function readHome(value: unknown): HomeConfig {
   };
 }
 
-export type Theme = { accent: string; ink: string; paper: string; font: "" | "sans" | "serif" };
+export type Theme = { accent: string; ink: string; paper: string; font: "" | "sans" | "serif"; urdu: boolean };
 
 export function readTheme(value: unknown): Theme {
   const raw = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   const hex = (key: string) => (typeof raw[key] === "string" && /^#[0-9a-fA-F]{6}$/.test(raw[key] as string) ? (raw[key] as string).toLowerCase() : "");
   const font = raw.font === "sans" || raw.font === "serif" ? raw.font : "";
-  return { accent: hex("accent"), ink: hex("ink"), paper: hex("paper"), font };
+  return { accent: hex("accent"), ink: hex("ink"), paper: hex("paper"), font, urdu: raw.urdu === true };
 }
 
 export const NOTIFY_KINDS = ["order_placed", "order_shipped", "payment_reminder", "checkout_reminder"] as const;
@@ -129,3 +136,49 @@ export function fillTemplate(text: string, values: Partial<Record<(typeof NOTIFY
     .trim();
 }
 
+
+// ---------------------------------------------------------------------------
+// Blocks the owner adds to the home page: a picture banner, a piece of text, a video.
+// Keep in step between dashboard/lib/store-extras.ts and store/lib/store/extras.ts.
+// ---------------------------------------------------------------------------
+
+export const BLOCK_KINDS = ["image", "text", "video"] as const;
+export type BlockKind = (typeof BLOCK_KINDS)[number];
+export type HomeBlock = { id: string; kind: BlockKind; title: string; body: string; image: string; href: string; video: string };
+export type BlockKey = `block:${string}`;
+export const MAX_BLOCKS = 8;
+
+const BLOCK_ID = /^[a-z0-9]{6,12}$/;
+/** Where a banner picture is kept: home/<store id>/<file id>.jpg in the product photo storage. */
+export const BLOCK_IMAGE = /^home\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/;
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+
+/** The 11-character id of a YouTube video, from a link in any of its usual shapes or the id itself. Empty when it is not one. */
+export function youtubeId(input: string): string {
+  const text = input.trim();
+  if (VIDEO_ID.test(text)) return text;
+  const found = /(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})(?:[?&#/]|$)/.exec(text);
+  return found ? found[1] : "";
+}
+
+export function blockKey(id: string): BlockKey {
+  return `block:${id}`;
+}
+
+export function readBlocks(value: unknown): HomeBlock[] {
+  const list = Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
+  const blocks: HomeBlock[] = [];
+  const seen = new Set<string>();
+  for (const raw of list) {
+    if (!raw || typeof raw !== "object") continue;
+    const text = (key: string, max: number) => (typeof raw[key] === "string" ? (raw[key] as string).slice(0, max) : "");
+    const id = text("id", 12);
+    const kind = raw.kind as BlockKind;
+    if (!BLOCK_ID.test(id) || seen.has(id) || !(BLOCK_KINDS as readonly unknown[]).includes(kind) || blocks.length >= MAX_BLOCKS) continue;
+    seen.add(id);
+    const image = text("image", 120);
+    const video = text("video", 11);
+    blocks.push({ id, kind, title: text("title", 80), body: text("body", 2000), image: BLOCK_IMAGE.test(image) ? image : "", href: text("href", 200), video: VIDEO_ID.test(video) ? video : "" });
+  }
+  return blocks;
+}

@@ -25,7 +25,7 @@ export const storeDetails = cache(async (): Promise<StoreDetails> => {
     const { data, error } = await createAdminClient()
       .from("stores")
       .select("seo_title, seo_description, contact_email, contact_phone, address, policies")
-      .eq("slug", storeSlug())
+      .eq("slug", await storeSlug())
       .maybeSingle();
     if (error || !data) return EMPTY;
     const saved = (data.policies ?? {}) as Record<string, unknown>;

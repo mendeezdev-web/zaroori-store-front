@@ -27,7 +27,7 @@ export async function POST(request: Request) {
 
   const { data, error } = await createAdminClient().rpc("quote_store_order", {
     p_items: parsed.data.items,
-    p_store: storeSlug(),
+    p_store: await storeSlug(),
     p_code: parsed.data.code || null,
     p_city: parsed.data.city || null,
     p_phone: parsed.data.phone || null,

@@ -12,7 +12,7 @@ export type StoreExtras = { home: HomeConfig; theme: Theme; pixels: Pixels; inst
 /** The second currency shown beside rupee prices, if the store set one. Null until the fifth database update is run. */
 export const secondCurrency = cache(async (): Promise<{ code: string; rate: number } | null> => {
   try {
-    const { data, error } = await createAdminClient().from("stores").select("display_currency, display_rate").eq("slug", storeSlug()).maybeSingle();
+    const { data, error } = await createAdminClient().from("stores").select("display_currency, display_rate").eq("slug", await storeSlug()).maybeSingle();
     const code = data?.display_currency as string | null | undefined;
     const rate = Number(data?.display_rate ?? 0);
     return error || !code || !/^[A-Z]{3}$/.test(code) || !(rate > 0) ? null : { code, rate };
@@ -25,7 +25,7 @@ export const secondCurrency = cache(async (): Promise<{ code: string; rate: numb
 export const storeExtras = cache(async (): Promise<StoreExtras> => {
   const fallback: StoreExtras = { home: readHome(null), theme: readTheme(null), pixels: readPixels(null), instructions: {} };
   try {
-    const { data, error } = await createAdminClient().from("stores").select("home, theme, pixels, payment_instructions").eq("slug", storeSlug()).maybeSingle();
+    const { data, error } = await createAdminClient().from("stores").select("home, theme, pixels, payment_instructions").eq("slug", await storeSlug()).maybeSingle();
     if (error || !data) return fallback;
     const raw = (data.payment_instructions && typeof data.payment_instructions === "object" ? data.payment_instructions : {}) as Record<string, unknown>;
     const instructions: Record<string, string> = {};

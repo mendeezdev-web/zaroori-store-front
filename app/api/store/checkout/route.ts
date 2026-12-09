@@ -24,7 +24,7 @@ export async function POST(request: Request) {
       const admin = createAdminClient();
       await admin.rpc("save_checkout", {
         p_id: parsed.data.id,
-        p_store: storeSlug(),
+        p_store: await storeSlug(),
         p_name: parsed.data.name,
         p_phone: parsed.data.phone,
         p_address: parsed.data.address,

@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     p_note: parsed.data.note,
     p_method: parsed.data.method,
     p_items: parsed.data.items,
-    p_store: storeSlug(),
+    p_store: await storeSlug(),
   };
   let { data, error } = await admin.rpc("place_store_order", {
     ...base,
@@ -75,7 +75,7 @@ export async function POST(request: Request) {
     const id = placed.id;
     if (parsed.data.repeat > 0 && parsed.data.method === "cod") {
       // Repeat orders arrive with the fifth database update. Without it the order is still placed, once.
-      const { data: store } = await admin.from("stores").select("id").eq("slug", storeSlug()).maybeSingle();
+      const { data: store } = await admin.from("stores").select("id").eq("slug", await storeSlug()).maybeSingle();
       const nextOn = new Date(Date.now() + 5 * 3_600_000 + parsed.data.repeat * 86_400_000).toISOString().slice(0, 10);
       const saved = store
         ? await admin.from("repeat_orders").insert({

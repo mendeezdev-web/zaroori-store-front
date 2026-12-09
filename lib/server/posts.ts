@@ -24,7 +24,7 @@ async function signed(paths: string[]): Promise<Record<string, string>> {
 
 export async function listShopPosts(): Promise<ShopPost[]> {
   const admin = createAdminClient();
-  const { data: store, error: storeError } = await admin.from("stores").select("id").eq("slug", storeSlug()).maybeSingle();
+  const { data: store, error: storeError } = await admin.from("stores").select("id").eq("slug", await storeSlug()).maybeSingle();
   if (storeError || !store) return [];
   const { data, error } = await admin
     .from("posts")

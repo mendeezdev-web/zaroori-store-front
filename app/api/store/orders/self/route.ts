@@ -29,7 +29,7 @@ type Admin = ReturnType<typeof createAdminClient>;
 async function ownOrder(admin: Admin, number: string, phone: string): Promise<{ storeId: string; phoneKey: string } | null> {
   const key = await admin.rpc("phone_key", { p: phone });
   if (key.error || typeof key.data !== "string" || key.data.length < 10) return null;
-  const { data: store } = await admin.from("stores").select("id").eq("slug", storeSlug()).maybeSingle();
+  const { data: store } = await admin.from("stores").select("id").eq("slug", await storeSlug()).maybeSingle();
   if (!store) return null;
   const { data: order } = await admin.from("orders").select("id").eq("store_id", store.id).eq("phone_key", key.data).ilike("number", number.replace(/[%_\\]/g, "")).limit(1).maybeSingle();
   return order ? { storeId: store.id as string, phoneKey: key.data } : null;
@@ -73,7 +73,7 @@ export async function POST(request: Request) {
 
   if (input.action === "downloads") {
     // Files of a paid order. The links work for one hour; asking again gives new ones.
-    const { data, error } = await admin.rpc("store_order_downloads", { ...base, p_store: storeSlug() });
+    const { data, error } = await admin.rpc("store_order_downloads", { ...base, p_store: await storeSlug() });
     if (error) return NextResponse.json({ files: [] }, { headers });
     const files: { name: string; url: string }[] = [];
     for (const row of (data ?? []) as { name: string; file_name: string; path: string }[]) {

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Unbounded } from "next/font/google";
+import { Inter, Noto_Naskh_Arabic, Unbounded } from "next/font/google";
 
 import { StoreFooter } from "@/components/store/store-footer";
 import { StoreHeader } from "@/components/store/store-header";
@@ -8,14 +8,23 @@ import { VisitBeacon } from "@/components/store/visit-beacon";
 import { storefront } from "@/lib/server/store-catalog";
 import { storeDetails, storeMenus } from "@/lib/server/store-content";
 import { CurrencyProvider } from "@/components/store/currency";
+import { Language } from "@/components/store/language";
 import { secondCurrency, storeExtras } from "@/lib/server/store-extras";
-import { publicOrigin } from "@/lib/site-url";
+import { siteOrigin } from "@/lib/server/which-store";
 import "./globals.css";
 
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
   display: "swap",
+});
+
+// Only fetched by the browser when a shopper switches to Urdu.
+const urdu = Noto_Naskh_Arabic({
+  variable: "--font-urdu",
+  subsets: ["arabic"],
+  display: "swap",
+  preload: false,
 });
 
 const display = Unbounded({
@@ -27,8 +36,8 @@ const display = Unbounded({
 export async function generateMetadata(): Promise<Metadata> {
   const [shop, details] = await Promise.all([storefront(), storeDetails()]);
   return {
-    metadataBase: new URL(publicOrigin(process.env.NEXT_PUBLIC_SITE_URL, "http://localhost:3001")),
-    title: details.seoTitle ?? shop.name,
+    metadataBase: new URL(await siteOrigin()),
+    title: details.seoTitle ?? (shop.name || "Store not found"),
     description: details.seoDescription ?? shop.announcement,
   };
 }
@@ -54,9 +63,22 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     extras.theme.font === "sans" && "--font-display:var(--font-inter)",
     extras.theme.font === "serif" && "--font-display:Georgia,'Times New Roman',serif",
   ].filter(Boolean).join(";");
+  // Stores sharing one website: an address like nosuch.yourshop.com has no store behind it.
+  if (!shop.name) {
+    return (
+      <html lang="en" className={`${inter.variable} ${display.variable} antialiased`}>
+        <body className="bg-brand-paper font-sans text-brand-ink">
+          <main className="mx-auto grid min-h-dvh max-w-xl content-center px-5 py-20">
+            <h1 className="font-serif text-4xl tracking-tight">There is no store at this address.</h1>
+            <p className="mt-4 text-sm leading-relaxed text-brand-ink/65">Check the address for a typing mistake. If you own this store, open it in the dashboard to see its website address.</p>
+          </main>
+        </body>
+      </html>
+    );
+  }
   const hasPixels = Boolean(extras.pixels.meta || extras.pixels.ga4 || extras.pixels.tiktok);
   return (
-    <html lang="en" className={`${inter.variable} ${display.variable} antialiased`}>
+    <html lang="en" className={`${inter.variable} ${display.variable} ${urdu.variable} antialiased`}>
       {colours && <head><style>{`html:root{${colours}}`}</style></head>}
       <body className="bg-brand-paper font-sans text-brand-ink">
         <div className="flex min-h-dvh flex-col">
@@ -65,6 +87,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <StoreFooter menu={menus.footer} contact={{ email: details.contactEmail, phone: details.contactPhone, address: details.address }} />
         </div>
         <VisitBeacon />
+        <Language enabled={extras.theme.urdu} />
         {hasPixels && <Pixels ids={extras.pixels} />}
       </body>
     </html>

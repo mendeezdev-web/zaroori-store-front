@@ -52,3 +52,14 @@ body {
     max-width: 1920px;
   }
 }
+
+/* Urdu: one script-appropriate face everywhere, and no letter spacing or capitals, which break joined letters. */
+html[lang="ur"] body,
+html[lang="ur"] body * {
+  font-family: var(--font-urdu), "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+html[lang="ur"] body {
+  line-height: 1.9;
+}
