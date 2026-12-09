@@ -19,7 +19,21 @@ const bodySchema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("history"), ...who }),
   z.object({ action: z.literal("downloads"), ...who }),
+  z.object({ action: z.literal("repeats"), ...who }),
+  z.object({ action: z.literal("repeat-status"), ...who, id: z.uuid(), status: z.enum(["active", "paused", "ended"]) }),
 ]);
+
+type Admin = ReturnType<typeof createAdminClient>;
+
+/** The store and phone key of an order, when the number and phone given both match it. Null otherwise. */
+async function ownOrder(admin: Admin, number: string, phone: string): Promise<{ storeId: string; phoneKey: string } | null> {
+  const key = await admin.rpc("phone_key", { p: phone });
+  if (key.error || typeof key.data !== "string" || key.data.length < 10) return null;
+  const { data: store } = await admin.from("stores").select("id").eq("slug", storeSlug()).maybeSingle();
+  if (!store) return null;
+  const { data: order } = await admin.from("orders").select("id").eq("store_id", store.id).eq("phone_key", key.data).ilike("number", number.replace(/[%_\\]/g, "")).limit(1).maybeSingle();
+  return order ? { storeId: store.id as string, phoneKey: key.data } : null;
+}
 
 /** The database says what went wrong in lower case ("that order was cancelled"). Show it as a sentence. */
 function sentence(message: string): string {
@@ -43,6 +57,19 @@ export async function POST(request: Request) {
   const input = parsed.data;
   const admin = createAdminClient();
   const base = { p_number: input.number, p_phone: input.phone };
+
+  if (input.action === "repeats" || input.action === "repeat-status") {
+    // Repeat orders for the phone on this order. Quietly empty before the sixth database update.
+    const own = await ownOrder(admin, input.number, input.phone);
+    if (!own) return NextResponse.json(input.action === "repeats" ? { repeats: [] } : { error: "That did not work. Try again." }, { status: input.action === "repeats" ? 200 : 400, headers });
+    if (input.action === "repeat-status") {
+      const { data, error } = await admin.from("repeat_orders").update({ status: input.status, last_error: null }).eq("id", input.id).eq("store_id", own.storeId).eq("phone_key", own.phoneKey).neq("status", "ended").select("id");
+      if (error || (data ?? []).length === 0) return NextResponse.json({ error: "That did not work. Try again." }, { status: 400, headers });
+      return NextResponse.json({ ok: true }, { headers });
+    }
+    const { data, error } = await admin.from("repeat_orders").select("id, items, every_days, next_on, status").eq("store_id", own.storeId).eq("phone_key", own.phoneKey).neq("status", "ended").order("created_at", { ascending: false }).limit(20);
+    return NextResponse.json({ repeats: error ? [] : (data ?? []) }, { headers });
+  }
 
   if (input.action === "downloads") {
     // Files of a paid order. The links work for one hour; asking again gives new ones.

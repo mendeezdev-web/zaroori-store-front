@@ -200,7 +200,7 @@ export function CheckoutView() {
         {placed.giftError && <p role="alert" className="mt-3 max-w-md text-sm text-destructive">{placed.giftError}</p>}
         {placed.repeatDays != null && (
           <p className="mt-3 max-w-md text-sm text-brand-ink/65">
-            We will place this order again every {placed.repeatDays === 7 ? "week" : placed.repeatDays === 14 ? "2 weeks" : "month"}, cash on delivery, at that day&apos;s prices. Message us any time to pause or stop it.
+            We will place this order again every {placed.repeatDays === 7 ? "week" : placed.repeatDays === 14 ? "2 weeks" : "month"}, cash on delivery, at that day&apos;s prices. You can pause or stop it any time from the Track order page.
           </p>
         )}
         <p className="mt-4 max-w-md text-brand-ink/65">
@@ -361,7 +361,7 @@ export function CheckoutView() {
               <option value="14">Every 2 weeks</option>
               <option value="30">Every month</option>
             </select>
-            <span className="text-xs font-normal text-brand-ink/50">For things you buy regularly. Each repeat is a new cash-on-delivery order; you can stop it any time by messaging us.</span>
+            <span className="text-xs font-normal text-brand-ink/50">For things you buy regularly. Each repeat is a new cash-on-delivery order; you can pause or stop it any time from the Track order page.</span>
           </label>
         )}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
