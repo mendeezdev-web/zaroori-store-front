@@ -1,6 +1,7 @@
 import { NextResponse, after } from "next/server";
 import { z } from "zod";
 
+import { currentAccount } from "@/lib/server/account";
 import { createAdminClient } from "@/lib/server/admin";
 import { afterOrderChange } from "@/lib/server/order-notify";
 import { storeSlug } from "@/lib/server/store-catalog";
@@ -70,6 +71,9 @@ export async function POST(request: Request) {
     if (!finished.error && finished.data) extra = finished.data as typeof extra;
     else if (parsed.data.gift) extra = { gift_error: "The gift card could not be used. The order is placed for the full amount; contact us and we will sort it out." };
     const id = placed.id;
+    // An order placed while signed in goes into that customer's account.
+    const account = await currentAccount();
+    if (account) await admin.from("orders").update({ customer_account_id: account.id }).eq("id", id);
     // Webhooks and the "order received" email go out after the customer has their answer.
     after(() => afterOrderChange(id, "order.created", "order_placed"));
   }

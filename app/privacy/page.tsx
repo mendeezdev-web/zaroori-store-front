@@ -29,7 +29,7 @@ export default async function PrivacyPage() {
         {adCompanies.length > 0 && (
           <p>This site also loads measuring code from {adCompanies.join(", ")}. Those companies set their own cookies and learn which pages you opened, when you add to the cart, and when you order, so we can see whether our adverts work. Your browser&apos;s tracking protection or an ad blocker stops this without affecting your order.</p>
         )}
-        <p>There is no customer account or password. To see an order and your other orders again, use an order number and the same phone. We do not sell this list.</p>
+        <p>You can order without an account. If you make one, we keep your name, phone, optional email, saved addresses and wishlist, and a scrambled form of your password that cannot be read back. If you leave an email at checkout and do not finish, we may send one reminder. We do not sell this list.</p>
       </div>
     </div>
   );

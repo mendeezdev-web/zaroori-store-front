@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
-import { Menu, ShoppingBag, X } from "lucide-react";
+import { Menu, ShoppingBag, UserRound, X } from "lucide-react";
 
 import { Wordmark } from "@/components/brand/logo";
 import { cartCount, subscribeCart } from "@/lib/store/cart";
@@ -42,7 +42,10 @@ export function StoreHeader({ announcement, name, menu = [] }: { announcement: s
             className="h-10 w-44 rounded-full border border-transparent bg-white px-4 text-sm outline-none placeholder:text-brand-ink/35 focus:border-brand-ink min-[1600px]:w-80"
           />
         </form>
-        <Link href="/cart" aria-label={count ? `Cart, ${count} items` : "Cart"} className="relative ml-auto grid size-10 place-items-center rounded-full hover:bg-white md:ml-0">
+        <Link href="/account" aria-label="Your account" className="ml-auto grid size-10 place-items-center rounded-full hover:bg-white md:ml-0" onClick={() => setOpen(false)}>
+          <UserRound className="size-5" />
+        </Link>
+        <Link href="/cart" aria-label={count ? `Cart, ${count} items` : "Cart"} className="relative grid size-10 place-items-center rounded-full hover:bg-white">
           <ShoppingBag className="size-5" />
           {count > 0 && (
             <span className="absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-brand-yellow px-1 text-[10px] leading-4 font-semibold tabular-nums">

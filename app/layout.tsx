@@ -49,11 +49,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     extras.theme.accent && `--color-brand-yellow:${extras.theme.accent}`,
     extras.theme.ink && `--color-brand-ink:${extras.theme.ink}`,
     extras.theme.paper && `--color-brand-paper:${extras.theme.paper}`,
+    // Headings use --font-display. A store can swap the built-in display face for the body face or a serif.
+    extras.theme.font === "sans" && "--font-display:var(--font-inter)",
+    extras.theme.font === "serif" && "--font-display:Georgia,'Times New Roman',serif",
   ].filter(Boolean).join(";");
   const hasPixels = Boolean(extras.pixels.meta || extras.pixels.ga4 || extras.pixels.tiktok);
   return (
     <html lang="en" className={`${inter.variable} ${display.variable} antialiased`}>
-      {colours && <head><style>{`:root{${colours}}`}</style></head>}
+      {colours && <head><style>{`html:root{${colours}}`}</style></head>}
       <body className="bg-brand-paper font-sans text-brand-ink">
         <div className="flex min-h-dvh flex-col">
           <StoreHeader announcement={shop.announcement} name={shop.name} menu={menus.main} />

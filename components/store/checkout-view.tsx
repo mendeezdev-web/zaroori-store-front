@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes } fr
 import { clearCart, readCart, readNote, type CartLine } from "@/lib/store/cart";
 import { Price } from "@/components/store/price";
 import { arrivedFrom, campaign } from "@/components/store/visit-beacon";
+import { accountInfo, type SavedAddress } from "@/lib/store/account-client";
 import { rupees } from "@/lib/store/money";
 import { trackPixel } from "@/lib/store/pixels";
 import type { StoreProduct } from "@/lib/server/store-catalog";
@@ -70,6 +71,32 @@ export function CheckoutView() {
   // False once the server says pricing is not set up, so the form goes back to product prices only.
   const [canQuote, setCanQuote] = useState(true);
   const formRef = useRef<HTMLFormElement>(null);
+  const [saved, setSaved] = useState<SavedAddress[]>([]);
+
+  /** Writes into a checkout field. With onlyIfEmpty, what the customer already typed is left alone. */
+  const fill = (name: string, value: string, onlyIfEmpty = false) => {
+    const field = formRef.current?.elements.namedItem(name);
+    if ((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && (!onlyIfEmpty || !field.value)) field.value = value;
+  };
+  const applyAddress = (address: SavedAddress) => {
+    fill("name", address.name);
+    fill("phone", address.phone);
+    fill("address", address.address);
+    if (address.city) setCity(address.city);
+  };
+
+  // A signed-in customer gets their details filled in.
+  useEffect(() => {
+    let live = true;
+    void accountInfo().then((info) => {
+      if (!live || !info.account) return;
+      fill("name", info.account.name, true);
+      fill("phone", info.account.phone, true);
+      if (info.account.email) fill("email", info.account.email, true);
+      setSaved(info.addresses ?? []);
+    });
+    return () => { live = false; };
+  }, []);
   const latest = useRef(0);
 
   useEffect(() => {
@@ -130,7 +157,7 @@ export function CheckoutView() {
     void fetch("/api/store/checkout", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ id, name: data.get("name") ?? "", phone, address: data.get("address") ?? "", items }),
+      body: JSON.stringify({ id, name: data.get("name") ?? "", phone, address: data.get("address") ?? "", email: data.get("email") ?? "", items }),
       keepalive: true,
     }).catch(() => undefined);
   };
@@ -261,12 +288,24 @@ export function CheckoutView() {
           <p className="text-[11px] font-medium tracking-[0.18em] text-brand-ink/45 uppercase">Checkout</p>
           <h1 className="mt-2 font-serif text-5xl tracking-tight">Where should it go?</h1>
         </div>
+        {saved.length > 0 && (
+          <div>
+            <p className="text-sm font-medium">Your saved addresses</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {saved.map((address) => (
+                <button key={address.id} type="button" className="h-10 rounded-full border border-brand-ink/15 bg-white px-4 text-sm" onClick={() => applyAddress(address)}>
+                  {address.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="grid gap-4">
           <Field label="Name" name="name" autoComplete="name" />
           <Field label="Phone" name="phone" autoComplete="tel" inputMode="tel" onBlur={saveCheckout} />
           <label className="grid gap-2 text-sm font-medium">
             <span>Email <span className="font-normal text-brand-ink/50">(optional, for order updates)</span></span>
-            <input name="email" type="email" autoComplete="email" maxLength={120} className="h-12 rounded-full border border-brand-ink/10 bg-white px-4 font-normal outline-none focus:border-brand-ink" />
+            <input name="email" type="email" autoComplete="email" maxLength={120} onBlur={saveCheckout} className="h-12 rounded-full border border-brand-ink/10 bg-white px-4 font-normal outline-none focus:border-brand-ink" />
           </label>
           {canQuote && (
             <label className="grid gap-2 text-sm font-medium">

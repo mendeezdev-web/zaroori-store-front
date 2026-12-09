@@ -9,6 +9,7 @@ import { Price } from "@/components/store/price";
 import { PlainText } from "@/components/store/plain-text";
 import { ProductGallery } from "@/components/store/product-gallery";
 import { ProductReviews } from "@/components/store/product-reviews";
+import { WishlistButton } from "@/components/store/wishlist-button";
 import { productOptions } from "@/lib/server/store-content";
 import { productExtras, productReviews } from "@/lib/server/store-extras";
 import { storefront } from "@/lib/server/store-catalog";
@@ -87,6 +88,7 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
           )}
           {extras.description && <div className="mt-6"><PlainText body={extras.description} /></div>}
           <AddToCart code={product.code} stock={product.stock_qty} price={product.sell_price} />
+          <WishlistButton code={product.code} />
           <dl className="mt-10 grid grid-cols-2 gap-4 border-t border-brand-ink/10 pt-6 text-sm">
             <div>
               <dt className="text-[11px] font-medium tracking-[0.16em] text-brand-ink/40 uppercase">Category</dt>

@@ -66,12 +66,13 @@ export function readHome(value: unknown): HomeConfig {
   };
 }
 
-export type Theme = { accent: string; ink: string; paper: string };
+export type Theme = { accent: string; ink: string; paper: string; font: "" | "sans" | "serif" };
 
 export function readTheme(value: unknown): Theme {
   const raw = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   const hex = (key: string) => (typeof raw[key] === "string" && /^#[0-9a-fA-F]{6}$/.test(raw[key] as string) ? (raw[key] as string).toLowerCase() : "");
-  return { accent: hex("accent"), ink: hex("ink"), paper: hex("paper") };
+  const font = raw.font === "sans" || raw.font === "serif" ? raw.font : "";
+  return { accent: hex("accent"), ink: hex("ink"), paper: hex("paper"), font };
 }
 
 export const NOTIFY_KINDS = ["order_placed", "order_shipped", "payment_reminder", "checkout_reminder"] as const;
