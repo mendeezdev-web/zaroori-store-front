@@ -3,7 +3,7 @@ import { Inter, Unbounded } from "next/font/google";
 
 import { StoreFooter } from "@/components/store/store-footer";
 import { StoreHeader } from "@/components/store/store-header";
-import { storeAnnouncement } from "@/lib/server/store-catalog";
+import { storefront } from "@/lib/server/store-catalog";
 import { publicOrigin } from "@/lib/site-url";
 import "./globals.css";
 
@@ -19,11 +19,14 @@ const display = Unbounded({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  metadataBase: new URL(publicOrigin(process.env.NEXT_PUBLIC_SITE_URL, "http://localhost:3001")),
-  title: "Zaroori",
-  description: "Household essentials, priced in rupees.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const shop = await storefront();
+  return {
+    metadataBase: new URL(publicOrigin(process.env.NEXT_PUBLIC_SITE_URL, "http://localhost:3001")),
+    title: shop.name,
+    description: shop.announcement,
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: "#E5F33C",
@@ -32,12 +35,12 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const announcement = await storeAnnouncement();
+  const shop = await storefront();
   return (
     <html lang="en" className={`${inter.variable} ${display.variable} antialiased`}>
       <body className="bg-brand-paper font-sans text-brand-ink">
         <div className="flex min-h-dvh flex-col">
-          <StoreHeader announcement={announcement} />
+          <StoreHeader announcement={shop.announcement} name={shop.name} />
           <main className="flex-1">{children}</main>
           <StoreFooter />
         </div>

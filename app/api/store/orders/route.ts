@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { createAdminClient } from "@/lib/server/admin";
+import { storeSlug } from "@/lib/server/store-catalog";
 
 const bodySchema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -30,6 +31,7 @@ export async function POST(request: Request) {
     p_note: parsed.data.note,
     p_method: parsed.data.method,
     p_items: parsed.data.items,
+    p_store: storeSlug(),
   });
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   return NextResponse.json(data);

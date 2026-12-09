@@ -8,7 +8,7 @@ import { Wordmark } from "@/components/brand/logo";
 import { cartCount, subscribeCart } from "@/lib/store/cart";
 import { NAV } from "@/lib/store/nav";
 
-export function StoreHeader({ announcement }: { announcement: string }) {
+export function StoreHeader({ announcement, name }: { announcement: string; name: string }) {
   const count = useSyncExternalStore(subscribeCart, cartCount, () => 0);
   const [open, setOpen] = useState(false);
 
@@ -22,7 +22,7 @@ export function StoreHeader({ announcement }: { announcement: string }) {
           {open ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
         <Link href="/" className="text-[1.65rem] leading-none" onClick={() => setOpen(false)}>
-          <Wordmark />
+          {name.trim().toLowerCase() === "zaroori" ? <Wordmark /> : <span className="font-extrabold tracking-tight">{name}</span>}
         </Link>
         <nav className="hidden items-center gap-6 text-sm font-medium md:flex">
           {NAV.map((item) => (

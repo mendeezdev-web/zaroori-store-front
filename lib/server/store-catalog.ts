@@ -45,15 +45,32 @@ type Row = {
   image_path: string | null;
 };
 
+async function currentStoreId(): Promise<string | null> {
+  const admin = createAdminClient();
+  const { data, error } = await admin.from("stores").select("id").eq("slug", storeSlug()).maybeSingle();
+  if (error) {
+    if (/stores|schema cache|does not exist/i.test(error.message)) return null;
+    throw new Error(error.message);
+  }
+  return (data?.id as string) ?? null;
+}
+
 async function activeRows(): Promise<Row[]> {
   const admin = createAdminClient();
-  // Every catalog row except killed. Stock and the listed flag do not hide a product.
-  let { data, error } = await admin
-    .from("skus")
-    .select("code, name, category, sell_price, stock_qty, image_path")
-    .neq("status", "killed")
-    .order("name")
-    .limit(CAP);
+  const storeId = await currentStoreId();
+  // Before the stores migration, the site still shows the whole catalog.
+  let query = admin.from("skus").select("code, name, category, sell_price, stock_qty, image_path").neq("status", "killed").order("name").limit(CAP);
+  if (storeId) {
+    const { data: listings, error: listingError } = await admin.from("store_listings").select("sku_id").eq("store_id", storeId);
+    if (listingError) {
+      if (!/store_listings|schema cache|does not exist/i.test(listingError.message)) throw new Error(listingError.message);
+    } else {
+      const ids = (listings ?? []).map((row) => row.sku_id as string);
+      if (ids.length === 0) return [];
+      query = admin.from("skus").select("code, name, category, sell_price, stock_qty, image_path").in("id", ids).neq("status", "killed").order("name").limit(CAP);
+    }
+  }
+  let { data, error } = await query;
   if (error && /stock_qty|listed/.test(error.message)) {
     const plain = await admin
       .from("skus")
@@ -103,7 +120,10 @@ async function liveOffers(): Promise<Map<string, Offer>> {
   try {
     const admin = createAdminClient();
     const now = new Date().toISOString();
-    const { data: sales, error } = await admin.from("sales").select("id, slug").lte("starts_at", now).gt("ends_at", now);
+    const storeId = await currentStoreId();
+    let salesQuery = admin.from("sales").select("id, slug").lte("starts_at", now).gt("ends_at", now);
+    if (storeId) salesQuery = salesQuery.eq("store_id", storeId);
+    const { data: sales, error } = await salesQuery;
     if (error || !sales?.length) return new Map();
     const slugById = new Map(sales.map((sale) => [sale.id as string, sale.slug as string]));
     const { data: items, error: itemError } = await admin
@@ -190,15 +210,22 @@ export async function listStoreCategories(): Promise<StoreCategory[]> {
   return [...names].map((name) => ({ name, count: counts.get(name) ?? 0 })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export async function storeAnnouncement(): Promise<string> {
+export function storeSlug(): string {
+  return (process.env.STORE_SLUG || "zaroori").trim().toLowerCase();
+}
+
+export async function storefront(): Promise<{ name: string; announcement: string }> {
+  const slug = storeSlug();
   try {
     const admin = createAdminClient();
-    const { data, error } = await admin.from("store_settings").select("announcement").eq("id", 1).maybeSingle();
-    if (error || !data?.announcement) return BANNER;
-    return data.announcement;
+    const { data, error } = await admin.from("stores").select("name, announcement").eq("slug", slug).maybeSingle();
+    if (!error && data?.announcement) return { name: data.name, announcement: data.announcement };
+    const legacy = await admin.from("store_settings").select("announcement").eq("id", 1).maybeSingle();
+    if (!legacy.error && legacy.data?.announcement) return { name: "Zaroori", announcement: legacy.data.announcement };
   } catch {
-    return BANNER;
+    // The stores table is created by 20261209001600. The old banner still works.
   }
+  return { name: "Zaroori", announcement: BANNER };
 }
 
 export async function getStoreProduct(code: string): Promise<StoreProduct | null> {
@@ -211,12 +238,10 @@ export async function getStoreProduct(code: string): Promise<StoreProduct | null
 export async function listLiveSales(): Promise<StoreSale[]> {
   const admin = createAdminClient();
   const now = new Date().toISOString();
-  const { data, error } = await admin
-    .from("sales")
-    .select("slug, title, blurb, ends_at")
-    .lte("starts_at", now)
-    .gt("ends_at", now)
-    .order("ends_at");
+  const storeId = await currentStoreId();
+  let salesQuery = admin.from("sales").select("slug, title, blurb, ends_at").lte("starts_at", now).gt("ends_at", now).order("ends_at");
+  if (storeId) salesQuery = salesQuery.eq("store_id", storeId);
+  const { data, error } = await salesQuery;
   if (error) {
     if (/sales|schema cache|does not exist/i.test(error.message)) return [];
     throw new Error(error.message);
