@@ -45,7 +45,7 @@ type Row = {
   image_path: string | null;
 };
 
-async function currentStoreId(): Promise<string | null> {
+export async function currentStoreId(): Promise<string | null> {
   const admin = createAdminClient();
   const { data, error } = await admin.from("stores").select("id").eq("slug", storeSlug()).maybeSingle();
   if (error) {

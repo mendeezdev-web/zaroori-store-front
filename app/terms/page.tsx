@@ -1,8 +1,14 @@
 import { PageIntro } from "@/components/store/page-intro";
+import { PolicyPage } from "@/components/store/policy-page";
+import { policyText } from "@/lib/server/store-content";
 
 export const metadata = { title: "Terms · Zaroori" };
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  // The store's own wording, when it has been written in the dashboard, replaces the built-in text.
+  const custom = await policyText("terms");
+  if (custom) return <PolicyPage title="Terms" body={custom} />;
+
   return (
     <div className="store-wrap py-12 md:py-16">
       <PageIntro

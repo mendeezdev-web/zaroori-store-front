@@ -22,11 +22,12 @@ export async function POST(request: Request) {
   if (typeof parsed === "string") return NextResponse.json({ error: parsed }, { status: 400 });
 
   const admin = createAdminClient();
-  const { data, error } = await admin.rpc("lookup_store_order", {
-    p_number: parsed.number,
-    p_phone: parsed.phone,
-  });
+  const args = { p_number: parsed.number, p_phone: parsed.phone };
+  const { data, error } = await admin.rpc("lookup_store_order", args);
   if (error) return NextResponse.json({ error: "Could not look up that order." }, { status: 400 });
   if (!data) return NextResponse.json({ error: "No order with that number and phone." }, { status: 404 });
-  return NextResponse.json(data);
+
+  // Courier and tracking come with the commerce update. Without it the order still shows.
+  const tracking = await admin.rpc("lookup_store_order_tracking", args);
+  return NextResponse.json({ ...(data as object), tracking: tracking.error ? null : (tracking.data ?? null) });
 }

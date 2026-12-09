@@ -12,12 +12,15 @@ type Found = {
   paid: boolean;
   total: number;
   items: Line[];
+  tracking?: { courier: string | null; tracking_number: string | null; shipped_at: string | null; discount: number | null; shipping: number | null; refunded: number | null } | null;
 };
 
 const STATUS: Record<string, string> = {
   placed: "Placed",
   packed: "Packed",
+  shipped: "On its way",
   delivered: "Delivered",
+  returned: "Returned",
   cancelled: "Cancelled",
 };
 
@@ -80,7 +83,25 @@ export function OrderLookup({ initialNumber }: { initialNumber: string }) {
               </li>
             ))}
           </ul>
+          {found.tracking && (Number(found.tracking.discount) > 0 || Number(found.tracking.shipping) > 0) && (
+            <ul className="mt-3 grid gap-2 border-t border-brand-ink/10 pt-3 text-sm text-brand-ink/70">
+              {Number(found.tracking.discount) > 0 && (
+                <li className="flex justify-between gap-3"><span>Discount</span><span className="tabular-nums">− {rupees(Number(found.tracking.discount))}</span></li>
+              )}
+              {Number(found.tracking.shipping) > 0 && (
+                <li className="flex justify-between gap-3"><span>Delivery</span><span className="tabular-nums">{rupees(Number(found.tracking.shipping))}</span></li>
+              )}
+            </ul>
+          )}
           <p className="mt-4 font-serif text-3xl tracking-tight">{rupees(Number(found.total))}</p>
+          {found.tracking && Number(found.tracking.refunded) > 0 && (
+            <p className="mt-2 text-sm text-brand-ink/70">{rupees(Number(found.tracking.refunded))} refunded.</p>
+          )}
+          {found.tracking?.tracking_number && (
+            <p className="mt-4 rounded-2xl bg-brand-paper px-4 py-3 text-sm">
+              Sent{found.tracking.courier ? ` with ${found.tracking.courier}` : ""}. Tracking number: <span className="font-medium select-all">{found.tracking.tracking_number}</span>
+            </p>
+          )}
         </div>
       )}
     </form>

@@ -1,6 +1,8 @@
 import Link from "next/link";
 
 import { PageIntro } from "@/components/store/page-intro";
+import { PolicyPage } from "@/components/store/policy-page";
+import { policyText } from "@/lib/server/store-content";
 
 export const metadata = { title: "Delivery · Zaroori" };
 
@@ -10,7 +12,11 @@ const STEPS = [
   { n: "03", title: "We pack", body: "A wallet or card order waits until the payment is confirmed. Cash is collected by the rider. We use the phone number on the order if we need to reach you." },
 ];
 
-export default function DeliveryPage() {
+export default async function DeliveryPage() {
+  // The store's own wording, when it has been written in the dashboard, replaces the built-in text.
+  const custom = await policyText("delivery");
+  if (custom) return <PolicyPage title="Delivery" body={custom} />;
+
   return (
     <div className="store-wrap py-12 md:py-16">
       <PageIntro

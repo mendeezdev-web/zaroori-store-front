@@ -1,10 +1,14 @@
 import Link from "next/link";
 
 import { Wordmark } from "@/components/brand/logo";
+import type { MenuItem } from "@/lib/store/content";
 import { NAV } from "@/lib/store/nav";
 import { linkedOrigin } from "@/lib/site-url";
 
-export function StoreFooter() {
+type Contact = { email: string | null; phone: string | null; address: string | null };
+
+export function StoreFooter({ menu = [], contact }: { menu?: MenuItem[]; contact?: Contact }) {
+  const links: readonly MenuItem[] = menu.length > 0 ? menu : NAV;
   const dashboard = linkedOrigin(process.env.NEXT_PUBLIC_DASHBOARD_URL, "http://localhost:3000/home");
 
   return (
@@ -15,12 +19,19 @@ export function StoreFooter() {
             <Wordmark />
           </div>
           <p className="mt-3 max-w-xs text-sm leading-relaxed text-brand-ink/55">Household essentials, priced in rupees, for the house you actually live in.</p>
+          {contact && (contact.phone || contact.email || contact.address) && (
+            <address className="mt-4 grid gap-1 text-sm text-brand-ink/65 not-italic">
+              {contact.phone && <a href={`tel:${contact.phone.replace(/[^0-9+]/g, "")}`} className="hover:underline">{contact.phone}</a>}
+              {contact.email && <a href={`mailto:${contact.email}`} className="hover:underline">{contact.email}</a>}
+              {contact.address && <span className="max-w-xs whitespace-pre-line">{contact.address}</span>}
+            </address>
+          )}
         </div>
         <div>
           <p className="text-[11px] font-medium tracking-[0.16em] text-brand-ink/40 uppercase">Visit</p>
           <ul className="mt-3 grid gap-2 text-sm">
-            {NAV.map((item) => (
-              <li key={item.href}>
+            {links.map((item) => (
+              <li key={`${item.href}-${item.label}`}>
                 <Link href={item.href} className="hover:underline">{item.label}</Link>
               </li>
             ))}
