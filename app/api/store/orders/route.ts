@@ -22,6 +22,8 @@ const bodySchema = z.object({
   gift: z.string().trim().max(40).optional().default(""),
   referrer: z.string().trim().max(120).optional().default(""),
   utm: z.string().trim().max(60).optional().default(""),
+  // 0 means once. Repeats are cash on delivery only, because nothing can be charged by itself.
+  repeat: z.union([z.literal(0), z.literal(7), z.literal(14), z.literal(30)]).optional().default(0),
 });
 
 export async function POST(request: Request) {
@@ -58,7 +60,7 @@ export async function POST(request: Request) {
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
   const placed = data as { id?: string; number?: string; total?: number };
-  let extra: { gift_applied?: number; gift_error?: string | null; due?: number } = {};
+  let extra: { gift_applied?: number; gift_error?: string | null; due?: number; repeat_days?: number } = {};
   if (placed.id) {
     // Email, gift card and where the visitor came from are saved in a second step that arrives with the second database update.
     const finished = await admin.rpc("finish_store_order", {
@@ -71,6 +73,24 @@ export async function POST(request: Request) {
     if (!finished.error && finished.data) extra = finished.data as typeof extra;
     else if (parsed.data.gift) extra = { gift_error: "The gift card could not be used. The order is placed for the full amount; contact us and we will sort it out." };
     const id = placed.id;
+    if (parsed.data.repeat > 0 && parsed.data.method === "cod") {
+      // Repeat orders arrive with the fifth database update. Without it the order is still placed, once.
+      const { data: store } = await admin.from("stores").select("id").eq("slug", storeSlug()).maybeSingle();
+      const nextOn = new Date(Date.now() + 5 * 3_600_000 + parsed.data.repeat * 86_400_000).toISOString().slice(0, 10);
+      const saved = store
+        ? await admin.from("repeat_orders").insert({
+            store_id: store.id,
+            customer_name: parsed.data.name,
+            phone: parsed.data.phone,
+            address: parsed.data.address.slice(0, 400),
+            city: parsed.data.city || null,
+            items: parsed.data.items,
+            every_days: parsed.data.repeat,
+            next_on: nextOn,
+          })
+        : null;
+      if (saved && !saved.error) extra.repeat_days = parsed.data.repeat;
+    }
     // An order placed while signed in goes into that customer's account.
     const account = await currentAccount();
     if (account) await admin.from("orders").update({ customer_account_id: account.id }).eq("id", id);

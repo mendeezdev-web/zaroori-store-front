@@ -7,7 +7,8 @@ import { Pixels } from "@/components/store/pixels";
 import { VisitBeacon } from "@/components/store/visit-beacon";
 import { storefront } from "@/lib/server/store-catalog";
 import { storeDetails, storeMenus } from "@/lib/server/store-content";
-import { storeExtras } from "@/lib/server/store-extras";
+import { CurrencyProvider } from "@/components/store/currency";
+import { secondCurrency, storeExtras } from "@/lib/server/store-extras";
 import { publicOrigin } from "@/lib/site-url";
 import "./globals.css";
 
@@ -43,7 +44,7 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [shop, menus, details, extras] = await Promise.all([storefront(), storeMenus(), storeDetails(), storeExtras()]);
+  const [shop, menus, details, extras, currency] = await Promise.all([storefront(), storeMenus(), storeDetails(), storeExtras(), secondCurrency()]);
   // Colours set in the dashboard replace the built-in ones. Each is a checked #rrggbb value.
   const colours = [
     extras.theme.accent && `--color-brand-yellow:${extras.theme.accent}`,
@@ -60,7 +61,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="bg-brand-paper font-sans text-brand-ink">
         <div className="flex min-h-dvh flex-col">
           <StoreHeader announcement={shop.announcement} name={shop.name} menu={menus.main} />
-          <main className="flex-1">{children}</main>
+          <main className="flex-1"><CurrencyProvider value={currency}>{children}</CurrencyProvider></main>
           <StoreFooter menu={menus.footer} contact={{ email: details.contactEmail, phone: details.contactPhone, address: details.address }} />
         </div>
         <VisitBeacon />

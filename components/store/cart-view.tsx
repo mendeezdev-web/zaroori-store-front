@@ -6,6 +6,7 @@ import { Minus, Plus } from "lucide-react";
 
 import { cartCount, readCart, setQty, subscribeCart, type CartLine } from "@/lib/store/cart";
 import { Price } from "@/components/store/price";
+import { AltPrice } from "@/components/store/currency";
 import { rupees } from "@/lib/store/money";
 import type { StoreProduct } from "@/lib/server/store-catalog";
 
@@ -85,6 +86,7 @@ export function CartView() {
       <aside className="h-fit rounded-[1.25rem] bg-white p-6">
         <p className="text-[11px] font-medium tracking-[0.18em] text-brand-ink/45 uppercase">Total</p>
         <p className="mt-2 font-serif text-4xl tracking-tight">{ready ? rupees(total) : "—"}</p>
+        {ready && <AltPrice amount={total} className="mt-1 block text-sm text-brand-ink/50" />}
         <p className="mt-2 text-sm text-brand-ink/50">You pay before we pack it.</p>
         <Link href="/checkout" className="mt-6 flex h-12 items-center justify-center rounded-full bg-brand-yellow text-sm font-semibold text-brand-ink">
           Checkout

@@ -7,6 +7,7 @@ import { clearCart, readCart, readNote, type CartLine } from "@/lib/store/cart";
 import { Price } from "@/components/store/price";
 import { arrivedFrom, campaign } from "@/components/store/visit-beacon";
 import { accountInfo, type SavedAddress } from "@/lib/store/account-client";
+import { AltPrice } from "@/components/store/currency";
 import { rupees } from "@/lib/store/money";
 import { trackPixel } from "@/lib/store/pixels";
 import type { StoreProduct } from "@/lib/server/store-catalog";
@@ -56,7 +57,8 @@ export function CheckoutView() {
   const [lines, setLines] = useState<Array<{ line: CartLine; product: StoreProduct | null }>>([]);
   const [note, setNote] = useState("");
   const [empty, setEmpty] = useState(false);
-  const [placed, setPlaced] = useState<{ number: string; total: number | null; due: number | null; giftApplied: number; giftError: string | null; instructions: string | null } | null>(null);
+  const [placed, setPlaced] = useState<{ number: string; total: number | null; due: number | null; giftApplied: number; giftError: string | null; instructions: string | null; repeatDays: number | null } | null>(null);
+  const [repeat, setRepeat] = useState("0");
   const [giftInput, setGiftInput] = useState("");
   const [gift, setGift] = useState<{ code: string; balance: number } | null>(null);
   const [giftError, setGiftError] = useState<string | null>(null);
@@ -196,6 +198,11 @@ export function CheckoutView() {
           </p>
         )}
         {placed.giftError && <p role="alert" className="mt-3 max-w-md text-sm text-destructive">{placed.giftError}</p>}
+        {placed.repeatDays != null && (
+          <p className="mt-3 max-w-md text-sm text-brand-ink/65">
+            We will place this order again every {placed.repeatDays === 7 ? "week" : placed.repeatDays === 14 ? "2 weeks" : "month"}, cash on delivery, at that day&apos;s prices. Message us any time to pause or stop it.
+          </p>
+        )}
         <p className="mt-4 max-w-md text-brand-ink/65">
           {placed.due === 0
             ? "The team can see this order. Stock for these pieces has been taken off the shelf. It is paid, so we will pack it next."
@@ -260,10 +267,11 @@ export function CheckoutView() {
               gift: gift?.code ?? "",
               referrer: arrivedFrom(),
               utm: campaign(),
+              repeat: method === "cod" ? Number(repeat) : 0,
             }),
           })
             .then(async (res) => {
-              const body = (await res.json()) as { number?: string; total?: number; error?: string; due?: number; gift_applied?: number; gift_error?: string | null; instructions?: string | null };
+              const body = (await res.json()) as { number?: string; total?: number; error?: string; due?: number; gift_applied?: number; gift_error?: string | null; instructions?: string | null; repeat_days?: number | null };
               if (!res.ok || !body.number) throw new Error(body.error || "Could not place the order");
               clearCart();
               try {
@@ -279,6 +287,7 @@ export function CheckoutView() {
                 giftApplied: Number(body.gift_applied ?? 0),
                 giftError: body.gift_error ?? null,
                 instructions: body.instructions ?? null,
+                repeatDays: body.repeat_days ?? null,
               });
             })
             .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not place the order"))
@@ -343,6 +352,18 @@ export function CheckoutView() {
             </label>
           ))}
         </fieldset>
+        {method === "cod" && (
+          <label className="grid gap-2 text-sm font-medium">
+            Send this again
+            <select value={repeat} onChange={(e) => setRepeat(e.target.value)} className="h-12 rounded-2xl border border-brand-ink/10 bg-white px-4 font-normal outline-none focus:border-brand-ink">
+              <option value="0">Just this once</option>
+              <option value="7">Every week</option>
+              <option value="14">Every 2 weeks</option>
+              <option value="30">Every month</option>
+            </select>
+            <span className="text-xs font-normal text-brand-ink/50">For things you buy regularly. Each repeat is a new cash-on-delivery order; you can stop it any time by messaging us.</span>
+          </label>
+        )}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <button type="submit" disabled={pending || items.length === 0} className="h-12 rounded-full bg-brand-yellow text-sm font-semibold text-brand-ink disabled:opacity-60">
           {pending ? "Placing…" : `Place order · ${rupees(toPay)}`}
@@ -431,6 +452,7 @@ export function CheckoutView() {
           </dl>
         )}
         <p className="mt-4 font-serif text-4xl tracking-tight">{rupees(toPay)}</p>
+        <AltPrice amount={toPay} className="mt-1 block text-sm text-brand-ink/50" />
         <Link href="/cart" className="mt-4 inline-block text-sm underline decoration-brand-yellow decoration-2 underline-offset-4">
           Edit cart
         </Link>

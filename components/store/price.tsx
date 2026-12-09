@@ -1,3 +1,4 @@
+import { AltPrice } from "@/components/store/currency";
 import { rupees } from "@/lib/store/money";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +20,7 @@ export function Price({
         <span className={cn("mr-1.5 line-through", tone === "paper" ? "text-white/60" : "text-brand-ink/40")}>{rupees(compare)}</span>
       )}
       <span className={onSale && tone === "ink" ? "font-medium text-brand-ink" : undefined}>{rupees(amount)}</span>
+      <AltPrice amount={amount} />
     </span>
   );
 }

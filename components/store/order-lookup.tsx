@@ -62,11 +62,13 @@ export function OrderLookup({ initialNumber }: { initialNumber: string }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [past, setPast] = useState<Past[] | null>(null);
+  const [files, setFiles] = useState<{ name: string; url: string }[]>([]);
 
   const look = (number: string, withPhone: string) => {
     setPending(true);
     setError(null);
     setFound(null);
+    setFiles([]);
     post<Found>("/api/store/orders/lookup", { number, phone: withPhone }, "No order with that number and phone.")
       .then((body) => {
         setFound(body);
@@ -75,6 +77,10 @@ export function OrderLookup({ initialNumber }: { initialNumber: string }) {
         post<{ orders: Past[] }>("/api/store/orders/self", { action: "history", number: body.number, phone: withPhone }, "")
           .then((history) => setPast(history.orders.filter((order) => order.number !== body.number)))
           .catch(() => setPast(null));
+        // Files to download, for a paid order with digital products. The links last one hour; looking the order up again renews them.
+        post<{ files: { name: string; url: string }[] }>("/api/store/orders/self", { action: "downloads", number: body.number, phone: withPhone }, "")
+          .then((result) => setFiles(Array.isArray(result.files) ? result.files : []))
+          .catch(() => setFiles([]));
       })
       .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not look up that order."))
       .finally(() => setPending(false));
@@ -154,6 +160,19 @@ export function OrderLookup({ initialNumber }: { initialNumber: string }) {
             <p className="mt-4 text-sm text-brand-ink/70">Pay {rupees(due ?? Number(found.total))} in cash to the rider.{t.instructions ? ` ${t.instructions}` : ""}</p>
           )}
 
+          {files.length > 0 && (
+            <div className="mt-4 rounded-2xl bg-brand-paper px-4 py-3 text-sm">
+              <p className="font-medium">Your downloads</p>
+              <ul className="mt-2 grid gap-1.5">
+                {files.map((file) => (
+                  <li key={file.url}>
+                    <a href={file.url} className="underline decoration-brand-yellow decoration-2 underline-offset-4">Download {file.name}</a>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs text-brand-ink/50">These links work for one hour. Look the order up again for new ones.</p>
+            </div>
+          )}
           {t?.return_status && <p className="mt-4 rounded-2xl bg-brand-paper px-4 py-3 text-sm">{RETURN_STATUS[t.return_status] ?? "We have your return request."}</p>}
           {canReturn && <ReturnRequest number={found.number} phone={phone} items={found.items ?? []} onSent={() => look(found.number, phone)} />}
         </div>

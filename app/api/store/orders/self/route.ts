@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { createAdminClient } from "@/lib/server/admin";
+import { storeSlug } from "@/lib/server/store-catalog";
 import { notReady } from "@/lib/store/content";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -17,6 +18,7 @@ const bodySchema = z.discriminatedUnion("action", [
     items: z.array(z.object({ name: z.string().min(1).max(200), qty: z.number().int().min(1).max(99) })).min(1).max(30),
   }),
   z.object({ action: z.literal("history"), ...who }),
+  z.object({ action: z.literal("downloads"), ...who }),
 ]);
 
 /** The database says what went wrong in lower case ("that order was cancelled"). Show it as a sentence. */
@@ -41,6 +43,18 @@ export async function POST(request: Request) {
   const input = parsed.data;
   const admin = createAdminClient();
   const base = { p_number: input.number, p_phone: input.phone };
+
+  if (input.action === "downloads") {
+    // Files of a paid order. The links work for one hour; asking again gives new ones.
+    const { data, error } = await admin.rpc("store_order_downloads", { ...base, p_store: storeSlug() });
+    if (error) return NextResponse.json({ files: [] }, { headers });
+    const files: { name: string; url: string }[] = [];
+    for (const row of (data ?? []) as { name: string; file_name: string; path: string }[]) {
+      const signed = await admin.storage.from("digital-files").createSignedUrl(row.path, 3600, { download: row.file_name });
+      if (signed.data?.signedUrl) files.push({ name: row.name, url: signed.data.signedUrl });
+    }
+    return NextResponse.json({ files }, { headers });
+  }
 
   const result =
     input.action === "payment"
