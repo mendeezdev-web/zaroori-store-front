@@ -11,7 +11,7 @@ export default function ContactPage() {
       <PageIntro
         eyebrow="Contact"
         title="The phone on your order is how we reach you."
-        lede="There is no public call centre on this site. Leave a note here and it travels with your cart to checkout, next to your name and address."
+        lede="There is no public call centre on this site. Write to us here and the team will reply on the phone number you leave."
       />
       <div className="mt-10 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:gap-10">
         <aside className="panel p-5 text-sm leading-relaxed text-brand-ink/70 sm:p-8">
