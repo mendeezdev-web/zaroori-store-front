@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { ArrowLeft, PackageOpen } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ProductCard } from "@/components/store/product-card";
+import { EmptyState, PageIntro } from "@/components/store/page-intro";
+import { ProductGrid } from "@/components/store/product-card";
 import { getStoreCollection } from "@/lib/server/store-content";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -17,20 +19,23 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
   const { collection, products } = found;
 
   return (
-    <div className="store-wrap py-10 md:py-14">
-      <p className="text-sm text-brand-ink/50">
-        <Link href="/collections" className="hover:underline">Collections</Link>
-      </p>
-      <h1 className="mt-3 font-serif text-5xl tracking-tight md:text-6xl">{collection.title}</h1>
-      {collection.description && <p className="mt-4 max-w-2xl text-base leading-relaxed text-brand-ink/60">{collection.description}</p>}
+    <div className="store-wrap py-10 md:py-16">
+      <PageIntro
+        eyebrow={
+          <Link href="/collections" className="inline-flex items-center gap-1.5 transition-colors hover:text-brand-ink">
+            <ArrowLeft className="size-3.5 rtl:rotate-180" />
+            Collections
+          </Link>
+        }
+        title={collection.title}
+        lede={collection.description ?? undefined}
+      />
       {products.length === 0 ? (
-        <p className="mt-8 text-sm text-brand-ink/60">Nothing in this collection right now.</p>
+        <EmptyState icon={<PackageOpen />} action="Shop the range" className="mt-10 md:mt-14">
+          Nothing in this collection right now.
+        </EmptyState>
       ) : (
-        <div className="mt-10 grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 lg:grid-cols-4">
-          {products.map((product) => (
-            <ProductCard key={product.code} product={product} />
-          ))}
-        </div>
+        <ProductGrid products={products} className="mt-8 md:mt-12" />
       )}
     </div>
   );

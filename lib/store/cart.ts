@@ -69,3 +69,15 @@ export function clearCart() {
   localStorage.removeItem(NOTE_KEY);
   window.dispatchEvent(new Event("zaroori-cart"));
 }
+
+const OPEN = "zaroori-cart-open";
+
+/** Slides the cart panel in from the side, on whichever page the shopper is. */
+export function openCart() {
+  window.dispatchEvent(new Event(OPEN));
+}
+
+export function subscribeCartOpen(cb: () => void) {
+  window.addEventListener(OPEN, cb);
+  return () => window.removeEventListener(OPEN, cb);
+}

@@ -1,10 +1,44 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Light only. `dark:` would otherwise follow the phone setting and half-darken the shared components. */
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   /* shortcut: Unbounded stands in for licensed Monument Extended, point --font-serif at a local face when the files are in store/fonts */
   --font-serif: var(--font-display), ui-sans-serif, system-ui, sans-serif;
   --shadow-lift: 0 2px 4px rgb(4 4 4 / 0.04), 0 12px 24px -8px rgb(4 4 4 / 0.14);
+  --shadow-soft: 0 1px 2px rgb(4 4 4 / 0.04), 0 4px 12px -4px rgb(4 4 4 / 0.08);
+
+  /* The shared components (sheet, dialog, toast, accordion, tabs) read these names. */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 /* Not inline: these stay CSS variables so a store can change its colours from the dashboard (Online Store, Theme). */
@@ -14,17 +48,73 @@
   --color-brand-paper: #f9f9f9;
 }
 
+/* Every shared colour is worked out from the three brand colours, so a store that changes them
+   in the dashboard recolours the menus, drawers, toasts and form fields as well. */
 :root {
   color-scheme: light;
+  --background: var(--color-brand-paper);
+  --foreground: var(--color-brand-ink);
+  --card: #ffffff;
+  --card-foreground: var(--color-brand-ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--color-brand-ink);
+  --primary: var(--color-brand-ink);
+  --primary-foreground: #ffffff;
+  --secondary: color-mix(in oklab, var(--color-brand-ink) 6%, #ffffff);
+  --secondary-foreground: var(--color-brand-ink);
+  --muted: color-mix(in oklab, var(--color-brand-ink) 5%, var(--color-brand-paper));
+  --muted-foreground: color-mix(in oklab, var(--color-brand-ink) 60%, var(--color-brand-paper));
+  --accent: color-mix(in oklab, var(--color-brand-ink) 6%, #ffffff);
+  --accent-foreground: var(--color-brand-ink);
+  --destructive: #c62f1d;
+  --success: #17803d;
+  --border: color-mix(in oklab, var(--color-brand-ink) 10%, transparent);
+  --input: color-mix(in oklab, var(--color-brand-ink) 16%, transparent);
+  --ring: var(--color-brand-ink);
+  --radius: 0.75rem;
 }
 
-body {
-  font-feature-settings: "cv11", "ss01";
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    font-feature-settings: "cv11", "ss01";
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+  ::selection {
+    background: var(--color-brand-yellow);
+    color: var(--color-brand-ink);
+  }
+  /* Search boxes draw their own clear button. */
+  input[type="search"]::-webkit-search-cancel-button {
+    appearance: none;
+  }
 }
 
-::selection {
-  background: var(--color-brand-yellow);
-  color: var(--color-brand-ink);
+@layer components {
+  /* Small capital label above a heading or a figure. */
+  .eyebrow {
+    @apply text-[11px] font-medium tracking-[0.16em] text-brand-ink/50 uppercase;
+  }
+  /* White panel on the paper background. */
+  .panel {
+    @apply rounded-3xl bg-card ring-1 ring-brand-ink/8;
+  }
+  /* The store's underlined text link. */
+  .text-link {
+    @apply underline decoration-brand-yellow decoration-2 underline-offset-4 transition-colors hover:decoration-brand-ink;
+  }
+  /* Row of cards that scrolls sideways on a phone without showing a scrollbar. */
+  .scroll-row {
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .scroll-row::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* 1120 until a normal laptop, then open up so a 2500px screen is not a narrow column. */

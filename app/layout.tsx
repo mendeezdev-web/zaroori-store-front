@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Noto_Naskh_Arabic, Unbounded } from "next/font/google";
 
+import { CartDrawer } from "@/components/store/cart-drawer";
+import { Toaster } from "@/components/ui/sonner";
 import { StoreFooter } from "@/components/store/store-footer";
 import { StoreHeader } from "@/components/store/store-header";
 import { Pixels } from "@/components/store/pixels";
@@ -81,11 +83,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" className={`${inter.variable} ${display.variable} ${urdu.variable} antialiased`}>
       {colours && <head><style>{`html:root{${colours}}`}</style></head>}
       <body className="bg-brand-paper font-sans text-brand-ink">
-        <div className="flex min-h-dvh flex-col">
-          <StoreHeader announcement={shop.announcement} name={shop.name} menu={menus.main} />
-          <main className="flex-1"><CurrencyProvider value={currency}>{children}</CurrencyProvider></main>
-          <StoreFooter menu={menus.footer} contact={{ email: details.contactEmail, phone: details.contactPhone, address: details.address }} />
-        </div>
+        <CurrencyProvider value={currency}>
+          <div className="flex min-h-dvh flex-col">
+            <StoreHeader announcement={shop.announcement} name={shop.name} menu={menus.main} />
+            <main className="flex-1">{children}</main>
+            <StoreFooter name={shop.name} menu={menus.footer} contact={{ email: details.contactEmail, phone: details.contactPhone, address: details.address }} />
+          </div>
+          <CartDrawer />
+        </CurrencyProvider>
+        <Toaster />
         <VisitBeacon />
         <Language enabled={extras.theme.urdu} />
         {hasPixels && <Pixels ids={extras.pixels} />}

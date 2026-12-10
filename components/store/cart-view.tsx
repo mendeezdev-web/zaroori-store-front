@@ -1,51 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { Minus, Plus } from "lucide-react";
+import { ArrowRight, ShoppingBag, Trash2 } from "lucide-react";
 
-import { cartCount, readCart, setQty, subscribeCart, type CartLine } from "@/lib/store/cart";
-import { Price } from "@/components/store/price";
 import { AltPrice } from "@/components/store/currency";
+import { Price } from "@/components/store/price";
+import { ProductThumb } from "@/components/store/product-card";
+import { QtyStepper } from "@/components/store/qty-stepper";
+import { useCartRows } from "@/components/store/use-cart";
+import { buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { setQty } from "@/lib/store/cart";
 import { rupees } from "@/lib/store/money";
-import type { StoreProduct } from "@/lib/server/store-catalog";
+import { cn } from "@/lib/utils";
 
 export function CartView() {
-  const count = useSyncExternalStore(subscribeCart, cartCount, () => 0);
-  const [lines, setLines] = useState<CartLine[]>([]);
-  const [products, setProducts] = useState<StoreProduct[] | null>(null);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the basket lives in the browser, so it can only be read after the page has loaded
-    setLines(readCart());
-    return subscribeCart(() => setLines(readCart()));
-  }, [count]);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/store/products")
-      .then((r) => r.json())
-      .then((body: { products?: StoreProduct[] }) => {
-        if (!cancelled) setProducts(body.products ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) setProducts([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const byCode = new Map((products ?? []).map((p) => [p.code, p]));
-  const ready = products !== null;
-  const rows = lines.map((line) => ({ line, product: byCode.get(line.code) ?? null }));
-  const total = rows.reduce((n, row) => n + (row.product ? row.product.sell_price * row.line.qty : 0), 0);
+  const { count, lines, rows, total, ready } = useCartRows();
 
   if (ready && lines.length === 0) {
     return (
-      <div className="store-wrap py-20">
-        <h1 className="font-serif text-5xl tracking-tight">Your cart is empty.</h1>
-        <Link href="/shop" className="mt-8 inline-flex h-12 items-center rounded-full bg-brand-ink px-6 text-sm font-medium text-white">
+      <div className="store-wrap grid place-items-center py-20 text-center md:py-28">
+        <span className="grid size-16 place-items-center rounded-full bg-brand-ink/5"><ShoppingBag aria-hidden className="size-7 text-brand-ink/50" /></span>
+        <h1 className="mt-6 font-serif text-4xl tracking-tight md:text-5xl">Your cart is empty.</h1>
+        <p className="mt-3 max-w-sm text-sm leading-relaxed text-brand-ink/60">Pieces you add show up here.</p>
+        <Link href="/shop" className={cn(buttonVariants({ size: "lg" }), "mt-8")}>
           Shop the range
         </Link>
       </div>
@@ -53,45 +31,58 @@ export function CartView() {
   }
 
   return (
-    <div className="store-wrap grid gap-12 py-10 md:grid-cols-[minmax(0,42rem)_320px] md:py-14">
-      <div>
-        <h1 className="font-serif text-5xl tracking-tight">Cart</h1>
-        <ul className="mt-8 divide-y divide-brand-ink/10">
+    <div className="store-wrap py-8 md:py-14">
+      <div className="flex items-end justify-between gap-4 border-b border-brand-ink/10 pb-6">
+        <h1 className="font-serif text-4xl tracking-tight md:text-5xl">Cart</h1>
+        {count > 0 && <p className="pb-1 text-sm text-brand-ink/55 tabular-nums">{count === 1 ? "1 piece" : `${count} pieces`}</p>}
+      </div>
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-14">
+        <ul className="divide-y divide-brand-ink/8">
           {rows.map(({ line, product }) => (
-            <li key={line.code} className="flex items-center gap-4 py-5">
-              <div className="min-w-0 flex-1">
-                {product ? (
-                  <Link href={`/shop/${encodeURIComponent(product.code)}`} className="font-medium tracking-tight hover:underline">
-                    {product.name}
-                  </Link>
-                ) : (
-                  <p className="font-medium tracking-tight">{ready ? "No longer in the shop" : "Loading"}</p>
-                )}
-                <p className="mt-1 text-sm tabular-nums text-brand-ink/55">{product ? <Price amount={product.sell_price} compare={product.compare_at} /> : line.code}</p>
+            <li key={line.code} className="flex gap-4 py-5 md:gap-5 md:py-6">
+              {product ? (
+                <Link href={`/shop/${encodeURIComponent(product.code)}`} className="shrink-0 rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/25" tabIndex={-1} aria-hidden>
+                  <ProductThumb product={product} className="size-24 rounded-2xl ring-1 ring-brand-ink/5 md:size-28" />
+                </Link>
+              ) : (
+                <Skeleton className="size-24 shrink-0 rounded-2xl md:size-28" />
+              )}
+              <div className="flex min-w-0 flex-1 flex-col">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    {product ? (
+                      <Link href={`/shop/${encodeURIComponent(product.code)}`} className="line-clamp-2 leading-snug font-medium tracking-tight hover:underline">
+                        {product.name}
+                      </Link>
+                    ) : (
+                      <p className="font-medium tracking-tight text-brand-ink/60">{ready ? "No longer in the shop" : "Loading"}</p>
+                    )}
+                    <p className="mt-1 text-sm tabular-nums text-brand-ink/55">{product ? <Price amount={product.sell_price} compare={product.compare_at} /> : line.code}</p>
+                  </div>
+                  <button type="button" aria-label="Remove" className="-mt-1.5 -mr-2 grid size-9 shrink-0 place-items-center rounded-full text-brand-ink/40 transition-colors outline-none hover:bg-brand-ink/6 hover:text-brand-ink focus-visible:ring-3 focus-visible:ring-ring/20" onClick={() => setQty(line.code, 0)}>
+                    <Trash2 className="size-4" />
+                  </button>
+                </div>
+                <div className="mt-auto flex items-end justify-between gap-3 pt-3">
+                  <QtyStepper value={line.qty} min={0} onChange={(next) => setQty(line.code, next)} />
+                  <p className="text-right font-medium tabular-nums">{product ? <Price amount={product.sell_price * line.qty} compare={product.compare_at != null ? product.compare_at * line.qty : null} /> : ""}</p>
+                </div>
               </div>
-              <div className="flex h-10 items-center rounded-full border border-brand-ink/15 bg-white">
-                <button type="button" aria-label="Fewer" className="grid size-10 place-items-center" onClick={() => setQty(line.code, line.qty - 1)}>
-                  <Minus className="size-3.5" />
-                </button>
-                <span className="w-6 text-center text-sm tabular-nums">{line.qty}</span>
-                <button type="button" aria-label="More" className="grid size-10 place-items-center" onClick={() => setQty(line.code, line.qty + 1)}>
-                  <Plus className="size-3.5" />
-                </button>
-              </div>
-              <p className="w-28 text-right text-sm tabular-nums">{product ? <Price amount={product.sell_price * line.qty} compare={product.compare_at != null ? product.compare_at * line.qty : null} /> : ""}</p>
             </li>
           ))}
         </ul>
+        <aside className="panel mt-6 p-6 lg:sticky lg:top-28 lg:mt-8">
+          <p className="eyebrow">Total</p>
+          <p className="mt-2 font-serif text-4xl tracking-tight tabular-nums">{ready ? rupees(total) : "—"}</p>
+          {ready && <AltPrice amount={total} className="mt-1 block text-sm text-brand-ink/50" />}
+          <p className="mt-2 text-sm text-brand-ink/55">You pay before we pack it.</p>
+          <Link href="/checkout" className={cn(buttonVariants({ variant: "brand", size: "lg" }), "mt-6 w-full")}>
+            Checkout
+            <ArrowRight aria-hidden className="rtl:rotate-180" />
+          </Link>
+          <Link href="/shop" className={cn(buttonVariants({ variant: "ghost" }), "mt-1.5 w-full")}>Keep browsing</Link>
+        </aside>
       </div>
-      <aside className="h-fit rounded-[1.25rem] bg-white p-6">
-        <p className="text-[11px] font-medium tracking-[0.18em] text-brand-ink/45 uppercase">Total</p>
-        <p className="mt-2 font-serif text-4xl tracking-tight">{ready ? rupees(total) : "—"}</p>
-        {ready && <AltPrice amount={total} className="mt-1 block text-sm text-brand-ink/50" />}
-        <p className="mt-2 text-sm text-brand-ink/50">You pay before we pack it.</p>
-        <Link href="/checkout" className="mt-6 flex h-12 items-center justify-center rounded-full bg-brand-yellow text-sm font-semibold text-brand-ink">
-          Checkout
-        </Link>
-      </aside>
     </div>
   );
 }

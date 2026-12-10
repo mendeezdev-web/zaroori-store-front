@@ -22,8 +22,9 @@ export function WishlistButton({ code }: { code: string }) {
   if (state === "loading") return null;
   if (state === "guest") {
     return (
-      <p className="mt-4 text-sm text-brand-ink/60">
-        <Link href="/account" className="underline decoration-brand-yellow decoration-2 underline-offset-4">Sign in</Link> to save this to a wishlist.
+      <p className="mt-4 flex items-center gap-2 text-sm text-brand-ink/60">
+        <Heart aria-hidden className="size-4 shrink-0 text-brand-ink/40" />
+        <span><Link href="/account" className="text-link text-brand-ink">Sign in</Link> to save this to a wishlist.</span>
       </p>
     );
   }
@@ -33,7 +34,7 @@ export function WishlistButton({ code }: { code: string }) {
       type="button"
       aria-pressed={on}
       disabled={pending}
-      className="mt-4 inline-flex items-center gap-2 text-sm underline-offset-4 hover:underline disabled:opacity-60"
+      className="mt-3 -ml-3 inline-flex h-10 items-center gap-2 rounded-full px-3 text-sm font-medium transition-colors outline-none hover:bg-brand-ink/6 focus-visible:ring-3 focus-visible:ring-ring/20 disabled:opacity-60"
       onClick={() => {
         setPending(true);
         void accountPost({ action: "wishlist", code, on: !on }).then((result) => {
@@ -42,7 +43,7 @@ export function WishlistButton({ code }: { code: string }) {
         });
       }}
     >
-      <Heart aria-hidden className={`size-4 ${on ? "fill-brand-ink" : ""}`} />
+      <Heart aria-hidden className={`size-4 transition-transform ${on ? "scale-110 fill-brand-ink" : ""}`} />
       {on ? "Saved to your wishlist" : "Save to wishlist"}
     </button>
   );

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes } from "react";
+import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { Banknote, Check, ChevronDown, CreditCard, MapPin, ShoppingBag, Wallet, type LucideIcon } from "lucide-react";
 
 import { clearCart, readCart, readNote, type CartLine } from "@/lib/store/cart";
 import { Price } from "@/components/store/price";
@@ -11,6 +12,10 @@ import { AltPrice } from "@/components/store/currency";
 import { rupees } from "@/lib/store/money";
 import { trackPixel } from "@/lib/store/pixels";
 import type { StoreProduct } from "@/lib/server/store-catalog";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { fieldClass } from "@/components/ui/input";
+import { ProductThumb } from "@/components/store/product-card";
+import { cn } from "@/lib/utils";
 
 const METHODS = [
   { id: "jazzcash", label: "JazzCash", note: "Wallet or account" },
@@ -35,6 +40,8 @@ type Quote = {
   methods: string[];
   cities: string[];
 };
+
+const METHOD_ICON: Record<MethodId, LucideIcon> = { jazzcash: Wallet, easypaisa: Wallet, card: CreditCard, cod: Banknote };
 
 const CHECKOUT_KEY = "zaroori-checkout";
 
@@ -74,6 +81,8 @@ export function CheckoutView() {
   const [canQuote, setCanQuote] = useState(true);
   const formRef = useRef<HTMLFormElement>(null);
   const [saved, setSaved] = useState<SavedAddress[]>([]);
+  // Only for the look: on a phone the list of pieces folds away under the summary heading.
+  const [showLines, setShowLines] = useState(false);
 
   /** Writes into a checkout field. With onlyIfEmpty, what the customer already typed is left alone. */
   const fill = (name: string, value: string, onlyIfEmpty = false) => {
@@ -188,42 +197,47 @@ export function CheckoutView() {
 
   if (placed) {
     return (
-      <div className="store-wrap py-20">
-        <p className="text-[11px] font-medium tracking-[0.18em] text-brand-ink/45 uppercase">Order placed</p>
-        <h1 className="mt-3 font-serif text-5xl tracking-tight">{placed.number}</h1>
-        {placed.total != null && <p className="mt-3 text-lg">Total {rupees(placed.total)}</p>}
-        {placed.giftApplied > 0 && (
-          <p className="mt-1 text-brand-ink/65">
-            Your gift card paid {rupees(placed.giftApplied)}. {placed.due != null && placed.due > 0 ? `${rupees(placed.due)} is left to pay.` : "Nothing is left to pay."}
+      <div className="store-wrap py-10 md:py-16">
+        <div className="panel mx-auto max-w-2xl p-6 sm:p-10">
+          <span className="grid size-12 place-items-center rounded-full bg-success/10 text-success">
+            <Check className="size-6" aria-hidden />
+          </span>
+          <p className="eyebrow mt-6">Order placed</p>
+          <h1 className="mt-2 font-serif text-4xl tracking-tight break-words sm:text-5xl">{placed.number}</h1>
+          {placed.total != null && <p className="mt-3 text-lg tabular-nums">Total {rupees(placed.total)}</p>}
+          {placed.giftApplied > 0 && (
+            <p className="mt-1 text-brand-ink/65">
+              Your gift card paid {rupees(placed.giftApplied)}. {placed.due != null && placed.due > 0 ? `${rupees(placed.due)} is left to pay.` : "Nothing is left to pay."}
+            </p>
+          )}
+          {placed.giftError && <p role="alert" className="mt-4 rounded-xl bg-destructive/8 px-4 py-3 text-sm text-destructive">{placed.giftError}</p>}
+          {placed.repeatDays != null && (
+            <p className="mt-4 text-sm leading-relaxed text-brand-ink/65">
+              We will place this order again every {placed.repeatDays === 7 ? "week" : placed.repeatDays === 14 ? "2 weeks" : "month"}, cash on delivery, at that day&apos;s prices. You can pause or stop it any time from the Track order page.
+            </p>
+          )}
+          <p className="mt-4 leading-relaxed text-brand-ink/65">
+            {placed.due === 0
+              ? "The team can see this order. Stock for these pieces has been taken off the shelf. It is paid, so we will pack it next."
+              : method === "cod"
+                ? "The team can see this order. Stock for these pieces has been taken off the shelf. Pay the rider in cash when it arrives."
+                : "The team can see this order. Stock for these pieces has been taken off the shelf. We pack after the payment is confirmed."}
           </p>
-        )}
-        {placed.giftError && <p role="alert" className="mt-3 max-w-md text-sm text-destructive">{placed.giftError}</p>}
-        {placed.repeatDays != null && (
-          <p className="mt-3 max-w-md text-sm text-brand-ink/65">
-            We will place this order again every {placed.repeatDays === 7 ? "week" : placed.repeatDays === 14 ? "2 weeks" : "month"}, cash on delivery, at that day&apos;s prices. You can pause or stop it any time from the Track order page.
-          </p>
-        )}
-        <p className="mt-4 max-w-md text-brand-ink/65">
-          {placed.due === 0
-            ? "The team can see this order. Stock for these pieces has been taken off the shelf. It is paid, so we will pack it next."
-            : method === "cod"
-              ? "The team can see this order. Stock for these pieces has been taken off the shelf. Pay the rider in cash when it arrives."
-              : "The team can see this order. Stock for these pieces has been taken off the shelf. We pack after the payment is confirmed."}
-        </p>
-        {placed.instructions && placed.due !== 0 && (
-          <div className="mt-6 max-w-md rounded-2xl bg-white p-5 ring-1 ring-brand-ink/10">
-            <p className="text-[11px] font-medium tracking-[0.18em] text-brand-ink/45 uppercase">How to pay</p>
-            <p className="mt-2 text-sm leading-relaxed whitespace-pre-line">{placed.instructions}</p>
-            {method !== "cod" && <p className="mt-3 text-sm text-brand-ink/65">After paying, open “Check this order” and enter the transaction number so we can match your payment.</p>}
+          {placed.instructions && placed.due !== 0 && (
+            <div className="mt-6 rounded-2xl bg-brand-paper p-5 ring-1 ring-brand-ink/8">
+              <p className="eyebrow">How to pay</p>
+              <p className="mt-2 text-sm leading-relaxed whitespace-pre-line">{placed.instructions}</p>
+              {method !== "cod" && <p className="mt-3 text-sm leading-relaxed text-brand-ink/65">After paying, open “Check this order” and enter the transaction number so we can match your payment.</p>}
+            </div>
+          )}
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <Link href={`/order?number=${encodeURIComponent(placed.number)}`} className={buttonVariants({ size: "lg" })}>
+              Check this order
+            </Link>
+            <Link href="/shop" className={buttonVariants({ variant: "outline", size: "lg" })}>
+              Keep browsing
+            </Link>
           </div>
-        )}
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Link href={`/order?number=${encodeURIComponent(placed.number)}`} className="inline-flex h-12 items-center rounded-full bg-brand-ink px-6 text-sm font-medium text-white">
-            Check this order
-          </Link>
-          <Link href="/shop" className="inline-flex h-12 items-center rounded-full border border-brand-ink/15 px-6 text-sm font-medium">
-            Keep browsing
-          </Link>
         </div>
       </div>
     );
@@ -231,250 +245,318 @@ export function CheckoutView() {
 
   if (empty) {
     return (
-      <div className="store-wrap py-20">
-        <h1 className="font-serif text-5xl tracking-tight">Nothing to check out.</h1>
-        <Link href="/shop" className="mt-8 inline-flex h-12 items-center rounded-full bg-brand-ink px-6 text-sm font-medium text-white">
-          Shop the range
-        </Link>
+      <div className="store-wrap py-10 md:py-16">
+        <div className="panel mx-auto flex max-w-2xl flex-col items-start p-6 sm:p-10">
+          <span className="grid size-12 place-items-center rounded-full bg-brand-ink/6 text-brand-ink/60">
+            <ShoppingBag className="size-6" aria-hidden />
+          </span>
+          <h1 className="mt-6 font-serif text-4xl tracking-tight sm:text-5xl">Nothing to check out.</h1>
+          <Link href="/shop" className={cn(buttonVariants({ size: "lg" }), "mt-8")}>
+            Shop the range
+          </Link>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="store-wrap grid gap-12 py-10 md:grid-cols-[minmax(0,42rem)_320px] md:py-14">
-      <form
-        ref={formRef}
-        className="flex flex-col gap-8"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const data = new FormData(e.currentTarget);
-          setPending(true);
-          setError(null);
-          void fetch("/api/store/orders", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              name: data.get("name"),
-              phone: data.get("phone"),
-              address: data.get("address"),
-              note,
-              method,
-              items,
-              city: canQuote ? city : "",
-              code: canQuote ? code : "",
-              checkout: checkoutId(),
-              email: data.get("email") ?? "",
-              gift: gift?.code ?? "",
-              referrer: arrivedFrom(),
-              utm: campaign(),
-              repeat: method === "cod" ? Number(repeat) : 0,
-            }),
-          })
-            .then(async (res) => {
-              const body = (await res.json()) as { number?: string; total?: number; error?: string; due?: number; gift_applied?: number; gift_error?: string | null; instructions?: string | null; repeat_days?: number | null };
-              if (!res.ok || !body.number) throw new Error(body.error || "Could not place the order");
-              clearCart();
-              try {
-                sessionStorage.removeItem(CHECKOUT_KEY);
-              } catch {
-                // Private browsing. Nothing was kept.
-              }
-              trackPixel("Purchase", { value: body.total == null ? undefined : Number(body.total), id: body.number });
-              setPlaced({
-                number: body.number,
-                total: body.total == null ? null : Number(body.total),
-                due: body.due == null ? null : Number(body.due),
-                giftApplied: Number(body.gift_applied ?? 0),
-                giftError: body.gift_error ?? null,
-                instructions: body.instructions ?? null,
-                repeatDays: body.repeat_days ?? null,
-              });
+    <div className="store-wrap py-8 md:py-12">
+      <header>
+        <p className="eyebrow">Checkout</p>
+        <h1 className="mt-2 font-serif text-4xl tracking-tight md:text-5xl">Where should it go?</h1>
+      </header>
+      <div className="mt-6 grid items-start gap-6 md:mt-8 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-10 xl:grid-cols-[minmax(0,46rem)_26rem] xl:justify-between">
+        <form
+          ref={formRef}
+          className="flex min-w-0 flex-col gap-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const data = new FormData(e.currentTarget);
+            setPending(true);
+            setError(null);
+            void fetch("/api/store/orders", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({
+                name: data.get("name"),
+                phone: data.get("phone"),
+                address: data.get("address"),
+                note,
+                method,
+                items,
+                city: canQuote ? city : "",
+                code: canQuote ? code : "",
+                checkout: checkoutId(),
+                email: data.get("email") ?? "",
+                gift: gift?.code ?? "",
+                referrer: arrivedFrom(),
+                utm: campaign(),
+                repeat: method === "cod" ? Number(repeat) : 0,
+              }),
             })
-            .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not place the order"))
-            .finally(() => setPending(false));
-        }}
-      >
-        <div>
-          <p className="text-[11px] font-medium tracking-[0.18em] text-brand-ink/45 uppercase">Checkout</p>
-          <h1 className="mt-2 font-serif text-5xl tracking-tight">Where should it go?</h1>
-        </div>
-        {saved.length > 0 && (
-          <div>
-            <p className="text-sm font-medium">Your saved addresses</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {saved.map((address) => (
-                <button key={address.id} type="button" className="h-10 rounded-full border border-brand-ink/15 bg-white px-4 text-sm" onClick={() => applyAddress(address)}>
-                  {address.label}
-                </button>
-              ))}
+              .then(async (res) => {
+                const body = (await res.json()) as { number?: string; total?: number; error?: string; due?: number; gift_applied?: number; gift_error?: string | null; instructions?: string | null; repeat_days?: number | null };
+                if (!res.ok || !body.number) throw new Error(body.error || "Could not place the order");
+                clearCart();
+                try {
+                  sessionStorage.removeItem(CHECKOUT_KEY);
+                } catch {
+                  // Private browsing. Nothing was kept.
+                }
+                trackPixel("Purchase", { value: body.total == null ? undefined : Number(body.total), id: body.number });
+                setPlaced({
+                  number: body.number,
+                  total: body.total == null ? null : Number(body.total),
+                  due: body.due == null ? null : Number(body.due),
+                  giftApplied: Number(body.gift_applied ?? 0),
+                  giftError: body.gift_error ?? null,
+                  instructions: body.instructions ?? null,
+                  repeatDays: body.repeat_days ?? null,
+                });
+              })
+              .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not place the order"))
+              .finally(() => setPending(false));
+          }}
+        >
+          {saved.length > 0 && (
+            <div className="panel p-5 sm:p-7">
+              <p className="text-sm font-medium">Your saved addresses</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {saved.map((address) => (
+                  <Button key={address.id} type="button" variant="outline" onClick={() => applyAddress(address)}>
+                    <MapPin className="text-brand-ink/45" aria-hidden />
+                    {address.label}
+                  </Button>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
-        <div className="grid gap-4">
-          <Field label="Name" name="name" autoComplete="name" />
-          <Field label="Phone" name="phone" autoComplete="tel" inputMode="tel" onBlur={saveCheckout} />
-          <label className="grid gap-2 text-sm font-medium">
-            <span>Email <span className="font-normal text-brand-ink/50">(optional, for order updates)</span></span>
-            <input name="email" type="email" autoComplete="email" maxLength={120} onBlur={saveCheckout} className="h-12 rounded-full border border-brand-ink/10 bg-white px-4 font-normal outline-none focus:border-brand-ink" />
-          </label>
-          {canQuote && (
-            <label className="grid gap-2 text-sm font-medium">
-              City
-              <input
-                name="city"
-                required
-                list="checkout-cities"
-                autoComplete="address-level2"
-                maxLength={60}
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                className="h-12 rounded-full border border-brand-ink/10 bg-white px-4 font-normal outline-none focus:border-brand-ink"
-              />
-              <datalist id="checkout-cities">
-                {(quote?.cities ?? []).map((name) => <option key={name} value={name} />)}
-              </datalist>
-            </label>
           )}
-          <label className="grid gap-2 text-sm font-medium">
-            Address
-            <textarea name="address" required rows={3} autoComplete="street-address" onBlur={saveCheckout} className="rounded-2xl border border-brand-ink/10 bg-white px-4 py-3 font-normal outline-none focus:border-brand-ink" />
-          </label>
-        </div>
-        <fieldset className="grid gap-3">
-          <legend className="text-sm font-medium">Pay with</legend>
-          {methods.map((item) => (
-            <label key={item.id} className={`flex cursor-pointer items-center justify-between rounded-2xl border bg-white px-4 py-3 ${method === item.id ? "border-brand-ink" : "border-brand-ink/10"}`}>
-              <span>
-                <span className="block text-sm font-medium">{item.label}</span>
-                <span className="block text-xs text-brand-ink/50">{item.note}</span>
-              </span>
-              <input type="radio" name="method" value={item.id} checked={method === item.id} onChange={() => setMethod(item.id)} className="size-4 accent-brand-ink" />
+
+          <Section step={1} title="Contact">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Name" name="name" autoComplete="name" />
+              <Field label="Phone" name="phone" autoComplete="tel" inputMode="tel" onBlur={saveCheckout} />
+            </div>
+            <label className="grid gap-1.5 text-sm font-medium">
+              <span>Email <span className="font-normal text-muted-foreground">(optional, for order updates)</span></span>
+              <input name="email" type="email" autoComplete="email" maxLength={120} onBlur={saveCheckout} className={cn(fieldClass, "font-normal")} />
             </label>
-          ))}
-        </fieldset>
-        {method === "cod" && (
-          <label className="grid gap-2 text-sm font-medium">
-            Send this again
-            <select value={repeat} onChange={(e) => setRepeat(e.target.value)} className="h-12 rounded-2xl border border-brand-ink/10 bg-white px-4 font-normal outline-none focus:border-brand-ink">
-              <option value="0">Just this once</option>
-              <option value="7">Every week</option>
-              <option value="14">Every 2 weeks</option>
-              <option value="30">Every month</option>
-            </select>
-            <span className="text-xs font-normal text-brand-ink/50">For things you buy regularly. Each repeat is a new cash-on-delivery order; you can pause or stop it any time from the Track order page.</span>
-          </label>
-        )}
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <button type="submit" disabled={pending || items.length === 0} className="h-12 rounded-full bg-brand-yellow text-sm font-semibold text-brand-ink disabled:opacity-60">
-          {pending ? "Placing…" : `Place order · ${rupees(toPay)}`}
-        </button>
-        <p className="text-sm leading-relaxed text-brand-ink/55">The order is saved for the team. The payment method is recorded. Stock comes off the product until the order is cancelled.</p>
-      </form>
-      <aside className="h-fit rounded-[1.25rem] bg-white p-6">
-        <p className="text-[11px] font-medium tracking-[0.18em] text-brand-ink/45 uppercase">Your order</p>
-        <ul className="mt-4 grid gap-3 text-sm">
-          {lines.map(({ line, product }) => (
-            <li key={line.code} className="flex justify-between gap-3">
-              <span>{product?.name ?? line.code} × {line.qty}</span>
-              <span className="tabular-nums">{product ? <Price amount={product.sell_price * line.qty} compare={product.compare_at != null ? product.compare_at * line.qty : null} /> : ""}</span>
-            </li>
-          ))}
-        </ul>
-        {note && <p className="mt-4 text-sm leading-relaxed text-brand-ink/60">Note: {note}</p>}
+          </Section>
 
-        {canQuote && (
-          <div className="mt-5 border-t border-brand-ink/10 pt-4">
-            <label htmlFor="discount-code" className="text-sm font-medium">Discount code</label>
-            <div className="mt-2 flex gap-2">
-              <input
-                id="discount-code"
-                value={codeInput}
-                maxLength={40}
-                autoComplete="off"
-                autoCapitalize="characters"
-                onChange={(e) => setCodeInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    setCode(codeInput.trim());
-                  }
-                }}
-                className="h-10 min-w-0 flex-1 rounded-full border border-brand-ink/10 bg-brand-paper px-4 text-sm uppercase outline-none focus:border-brand-ink"
-              />
-              <button type="button" className="h-10 rounded-full border border-brand-ink/15 px-4 text-sm font-medium" onClick={() => setCode(codeInput.trim())}>
-                Apply
-              </button>
-            </div>
-            {code && quote?.code_error && <p role="alert" className="mt-2 text-sm text-destructive">{quote.code_error}</p>}
-          </div>
-        )}
-
-        {canQuote && (
-          <div className="mt-4">
-            <label htmlFor="gift-card" className="text-sm font-medium">Gift card</label>
-            <div className="mt-2 flex gap-2">
-              <input
-                id="gift-card"
-                value={giftInput}
-                maxLength={40}
-                autoComplete="off"
-                autoCapitalize="characters"
-                onChange={(e) => setGiftInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    checkGift();
-                  }
-                }}
-                className="h-10 min-w-0 flex-1 rounded-full border border-brand-ink/10 bg-brand-paper px-4 text-sm uppercase outline-none focus:border-brand-ink"
-              />
-              <button type="button" disabled={giftPending} className="h-10 rounded-full border border-brand-ink/15 px-4 text-sm font-medium disabled:opacity-60" onClick={checkGift}>
-                {giftPending ? "Checking…" : "Apply"}
-              </button>
-            </div>
-            {giftError && <p role="alert" className="mt-2 text-sm text-destructive">{giftError}</p>}
-            {gift && (
-              <p role="status" className="mt-2 text-sm text-brand-ink/70">
-                {rupees(gift.balance)} on this card.{" "}
-                <button type="button" className="underline underline-offset-2" onClick={() => { setGift(null); setGiftInput(""); }}>Remove</button>
-              </p>
+          <Section step={2} title="Delivery">
+            {canQuote && (
+              <label className="grid gap-1.5 text-sm font-medium">
+                <span>City</span>
+                <input
+                  name="city"
+                  required
+                  list="checkout-cities"
+                  autoComplete="address-level2"
+                  maxLength={60}
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  className={cn(fieldClass, "font-normal")}
+                />
+                <datalist id="checkout-cities">
+                  {(quote?.cities ?? []).map((name) => <option key={name} value={name} />)}
+                </datalist>
+              </label>
             )}
-          </div>
-        )}
+            <label className="grid gap-1.5 text-sm font-medium">
+              <span>Address</span>
+              <textarea name="address" required rows={3} autoComplete="street-address" onBlur={saveCheckout} className={cn(fieldClass, "h-auto min-h-24 py-3 leading-relaxed font-normal")} />
+            </label>
+          </Section>
 
-        {quote && (
-          <dl className="mt-5 grid gap-2 border-t border-brand-ink/10 pt-4 text-sm">
-            <Row label="Subtotal" value={rupees(quote.subtotal)} />
-            {quote.discount > 0 && <Row label={quote.discount_code ?? quote.discount_title ?? "Discount"} value={`− ${rupees(quote.discount)}`} />}
-            <Row label="Delivery" value={quote.shipping > 0 ? rupees(quote.shipping) : "Free"} />
-            {quote.tax > 0 && <Row label={quote.tax_included ? `Includes tax (${quote.tax_percent}%)` : `Tax (${quote.tax_percent}%)`} value={rupees(quote.tax)} />}
-            {giftPays > 0 && <Row label="Gift card" value={`− ${rupees(giftPays)}`} />}
-          </dl>
-        )}
-        <p className="mt-4 font-serif text-4xl tracking-tight">{rupees(toPay)}</p>
-        <AltPrice amount={toPay} className="mt-1 block text-sm text-brand-ink/50" />
-        <Link href="/cart" className="mt-4 inline-block text-sm underline decoration-brand-yellow decoration-2 underline-offset-4">
-          Edit cart
-        </Link>
-      </aside>
+          <Section step={3} title="Payment">
+            <fieldset className="min-w-0">
+              <legend className="text-sm font-medium">Pay with</legend>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {methods.map((item) => {
+                  const Icon = METHOD_ICON[item.id];
+                  const on = method === item.id;
+                  return (
+                    <label
+                      key={item.id}
+                      className={cn(
+                        "relative flex cursor-pointer items-center gap-3 rounded-2xl border bg-white p-4 transition-[border-color,box-shadow,background-color] has-focus-visible:ring-3 has-focus-visible:ring-ring/25",
+                        on ? "border-brand-ink bg-brand-yellow/10 ring-1 ring-brand-ink" : "border-input hover:border-brand-ink/40",
+                      )}
+                    >
+                      <input type="radio" name="method" value={item.id} checked={on} onChange={() => setMethod(item.id)} className="sr-only" />
+                      <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", on ? "bg-brand-ink text-white" : "bg-brand-ink/6 text-brand-ink/70")}>
+                        <Icon className="size-5" aria-hidden />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium">{item.label}</span>
+                        <span className="block text-xs text-muted-foreground">{item.note}</span>
+                      </span>
+                      <span aria-hidden className={cn("grid size-5 shrink-0 place-items-center rounded-full border", on ? "border-brand-ink bg-brand-ink text-white" : "border-brand-ink/25 bg-white text-transparent")}>
+                        <Check className="size-3" strokeWidth={3} />
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+            {method === "cod" && (
+              <label className="grid gap-1.5 text-sm font-medium">
+                <span>Send this again</span>
+                <select value={repeat} onChange={(e) => setRepeat(e.target.value)} className={cn(fieldClass, "font-normal")}>
+                  <option value="0">Just this once</option>
+                  <option value="7">Every week</option>
+                  <option value="14">Every 2 weeks</option>
+                  <option value="30">Every month</option>
+                </select>
+                <span className="text-xs leading-relaxed font-normal text-muted-foreground">For things you buy regularly. Each repeat is a new cash-on-delivery order; you can pause or stop it any time from the Track order page.</span>
+              </label>
+            )}
+          </Section>
+
+          {error && <p role="alert" className="rounded-2xl bg-destructive/8 px-4 py-3 text-sm text-destructive ring-1 ring-destructive/20">{error}</p>}
+          <Button type="submit" variant="brand" size="lg" disabled={pending || items.length === 0} className="h-14 w-full text-base tabular-nums">
+            {pending ? "Placing…" : `Place order · ${rupees(toPay)}`}
+          </Button>
+          <p className="text-sm leading-relaxed text-brand-ink/55">The order is saved for the team. The payment method is recorded. Stock comes off the product until the order is cancelled.</p>
+        </form>
+
+        <aside className="panel order-first min-w-0 p-5 sm:p-6 lg:sticky lg:top-28 lg:order-last">
+          <p className="eyebrow hidden lg:block">Your order</p>
+          <button type="button" aria-expanded={showLines} className="flex w-full items-center justify-between gap-3 text-start lg:hidden" onClick={() => setShowLines((open) => !open)}>
+            <span className="eyebrow flex items-center gap-1.5">
+              Your order
+              <ChevronDown className={cn("size-4 transition-transform", showLines && "rotate-180")} aria-hidden />
+            </span>
+            <span className="text-base font-semibold tabular-nums">{rupees(toPay)}</span>
+          </button>
+          <div className={cn("lg:block", showLines ? "block" : "hidden")}>
+            <ul className="mt-4 grid gap-4 text-sm">
+              {lines.map(({ line, product }) => (
+                <li key={line.code} className="flex items-center gap-3">
+                  {product ? (
+                    <ProductThumb product={product} className="size-14 rounded-xl ring-1 ring-brand-ink/8" />
+                  ) : (
+                    <span aria-hidden className="size-14 shrink-0 rounded-xl bg-brand-ink/6" />
+                  )}
+                  <span className="min-w-0 flex-1 leading-snug">{product?.name ?? line.code} × {line.qty}</span>
+                  <span className="shrink-0 text-end tabular-nums">{product ? <Price amount={product.sell_price * line.qty} compare={product.compare_at != null ? product.compare_at * line.qty : null} /> : ""}</span>
+                </li>
+              ))}
+            </ul>
+            {note && <p className="mt-4 rounded-xl bg-brand-paper px-3.5 py-3 text-sm leading-relaxed text-brand-ink/65">Note: {note}</p>}
+          </div>
+
+          {canQuote && (
+            <div className="mt-5 border-t border-brand-ink/10 pt-5">
+              <label htmlFor="discount-code" className="text-sm font-medium">Discount code</label>
+              <div className="mt-1.5 flex gap-2">
+                <input
+                  id="discount-code"
+                  value={codeInput}
+                  maxLength={40}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  onChange={(e) => setCodeInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      setCode(codeInput.trim());
+                    }
+                  }}
+                  className={cn(fieldClass, "flex-1 uppercase")}
+                />
+                <Button type="button" variant="outline" className="h-11 rounded-xl px-5" onClick={() => setCode(codeInput.trim())}>
+                  Apply
+                </Button>
+              </div>
+              {code && quote?.code_error && <p role="alert" className="mt-2 text-sm text-destructive">{quote.code_error}</p>}
+            </div>
+          )}
+
+          {canQuote && (
+            <div className="mt-4">
+              <label htmlFor="gift-card" className="text-sm font-medium">Gift card</label>
+              <div className="mt-1.5 flex gap-2">
+                <input
+                  id="gift-card"
+                  value={giftInput}
+                  maxLength={40}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  onChange={(e) => setGiftInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      checkGift();
+                    }
+                  }}
+                  className={cn(fieldClass, "flex-1 uppercase")}
+                />
+                <Button type="button" variant="outline" disabled={giftPending} className="h-11 rounded-xl px-5" onClick={checkGift}>
+                  {giftPending ? "Checking…" : "Apply"}
+                </Button>
+              </div>
+              {giftError && <p role="alert" className="mt-2 text-sm text-destructive">{giftError}</p>}
+              {gift && (
+                <p role="status" className="mt-2 rounded-xl bg-success/8 px-3.5 py-2.5 text-sm text-brand-ink/80">
+                  {rupees(gift.balance)} on this card.{" "}
+                  <button type="button" className="text-link" onClick={() => { setGift(null); setGiftInput(""); }}>Remove</button>
+                </p>
+              )}
+            </div>
+          )}
+
+          {quote && (
+            <dl className="mt-5 grid gap-2.5 border-t border-brand-ink/10 pt-5 text-sm">
+              <Row label="Subtotal" value={rupees(quote.subtotal)} />
+              {quote.discount > 0 && <Row label={quote.discount_code ?? quote.discount_title ?? "Discount"} value={`− ${rupees(quote.discount)}`} />}
+              <Row label="Delivery" value={quote.shipping > 0 ? rupees(quote.shipping) : "Free"} />
+              {quote.tax > 0 && <Row label={quote.tax_included ? `Includes tax (${quote.tax_percent}%)` : `Tax (${quote.tax_percent}%)`} value={rupees(quote.tax)} />}
+              {giftPays > 0 && <Row label="Gift card" value={`− ${rupees(giftPays)}`} />}
+            </dl>
+          )}
+          <div className="mt-5 flex items-end justify-between gap-3 border-t border-brand-ink/10 pt-5">
+            <span className="pb-1 text-sm font-medium">Total</span>
+            <span className="text-end">
+              <span className="block font-serif text-4xl tracking-tight tabular-nums">{rupees(toPay)}</span>
+              <AltPrice amount={toPay} className="mt-1 block text-sm text-brand-ink/50" />
+            </span>
+          </div>
+          <Link href="/cart" className="text-link mt-4 inline-block text-sm">
+            Edit cart
+          </Link>
+        </aside>
+      </div>
     </div>
+  );
+}
+
+function Section({ step, title, children }: { step: number; title: string; children: ReactNode }) {
+  return (
+    <section className="panel p-5 sm:p-7">
+      <div className="flex items-center gap-3">
+        <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-ink text-xs font-semibold text-white tabular-nums">{step}</span>
+        <h2 className="font-serif text-2xl tracking-tight">{title}</h2>
+      </div>
+      <div className="mt-5 grid gap-4">{children}</div>
+    </section>
   );
 }
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-3">
-      <dt className="text-brand-ink/60">{label}</dt>
-      <dd className="tabular-nums">{value}</dd>
+      <dt className="min-w-0 text-brand-ink/60">{label}</dt>
+      <dd className="shrink-0 tabular-nums">{value}</dd>
     </div>
   );
 }
 
 function Field({ label, ...props }: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <label className="grid gap-2 text-sm font-medium">
-      {label}
-      <input required {...props} className="h-12 rounded-full border border-brand-ink/10 bg-white px-4 font-normal outline-none focus:border-brand-ink" />
+    <label className="grid gap-1.5 text-sm font-medium">
+      <span>{label}</span>
+      <input required {...props} className={cn(fieldClass, "font-normal")} />
     </label>
   );
 }

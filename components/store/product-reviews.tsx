@@ -1,21 +1,26 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Star } from "lucide-react";
+import { CheckCircle2, MessageSquareText, PenLine, Star } from "lucide-react";
+
+import { buttonVariants } from "@/components/ui/button";
+import { fieldClass } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 type Review = { name: string; rating: number; body: string | null; on: string };
 
-export function Stars({ rating, label }: { rating: number; label?: string }) {
+export function Stars({ rating, label, className }: { rating: number; label?: string; className?: string }) {
   return (
     <span role="img" aria-label={label ?? `${rating} out of 5 stars`} className="inline-flex gap-0.5 align-middle">
       {[1, 2, 3, 4, 5].map((n) => (
-        <Star key={n} aria-hidden className={`size-4 ${n <= Math.round(rating) ? "fill-brand-ink text-brand-ink" : "text-brand-ink/25"}`} />
+        <Star key={n} aria-hidden className={cn("size-4", className, n <= Math.round(rating) ? "fill-brand-ink text-brand-ink" : "text-brand-ink/20")} />
       ))}
     </span>
   );
 }
 
-const input = "h-11 rounded-full border border-brand-ink/10 bg-white px-4 outline-none focus:border-brand-ink";
+const input = cn(fieldClass, "font-normal");
+const label = "grid gap-1.5 font-medium";
 
 export function ProductReviews({ code, average, count, reviews }: { code: string; average: number; count: number; reviews: Review[] }) {
   const [open, setOpen] = useState(false);
@@ -47,67 +52,82 @@ export function ProductReviews({ code, average, count, reviews }: { code: string
 
   return (
     <section className="mt-20" aria-labelledby="reviews-title">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 id="reviews-title" className="font-serif text-3xl tracking-tight">Reviews</h2>
-          <p className="mt-2 text-sm text-brand-ink/65">
-            {count > 0 ? (
-              <>
-                <Stars rating={average} label={`${average.toFixed(1)} out of 5 stars`} /> <span className="ml-1">{average.toFixed(1)} from {count} {count === 1 ? "buyer" : "buyers"}</span>
-              </>
-            ) : (
-              "No reviews yet."
-            )}
-          </p>
-        </div>
+      <h2 id="reviews-title" className="font-serif text-3xl tracking-tight md:text-4xl">Reviews</h2>
+
+      <div className="panel mt-6 flex flex-wrap items-center justify-between gap-x-8 gap-y-5 p-5 sm:p-7">
+        {count > 0 ? (
+          <div className="flex items-center gap-5">
+            <span aria-hidden className="font-serif text-5xl leading-none tracking-tight tabular-nums sm:text-6xl">{average.toFixed(1)}</span>
+            <p className="grid gap-1.5 text-sm text-brand-ink/65">
+              <Stars rating={average} label={`${average.toFixed(1)} out of 5 stars`} className="size-5" />
+              <span>{average.toFixed(1)} from {count} {count === 1 ? "buyer" : "buyers"}</span>
+            </p>
+          </div>
+        ) : (
+          <div className="flex items-center gap-4">
+            <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-ink/5">
+              <MessageSquareText className="size-5 text-brand-ink/60" />
+            </span>
+            <p className="text-sm text-brand-ink/65">No reviews yet.</p>
+          </div>
+        )}
         {!open && !sent && (
-          <button type="button" className="h-11 rounded-full border border-brand-ink/15 bg-white px-5 text-sm font-medium" onClick={() => setOpen(true)}>
+          <button type="button" className={buttonVariants({ variant: "outline", size: "default" })} onClick={() => setOpen(true)}>
+            <PenLine aria-hidden />
             Write a review
           </button>
         )}
       </div>
 
-      {sent && <p role="status" className="mt-4 rounded-2xl bg-white px-4 py-3 text-sm ring-1 ring-brand-ink/10">Thank you. Your review will show here once we have read it.</p>}
+      {sent && (
+        <p role="status" className="panel mt-4 flex items-start gap-3 rounded-2xl px-4 py-3.5 text-sm">
+          <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
+          <span>Thank you. Your review will show here once we have read it.</span>
+        </p>
+      )}
 
       {open && (
-        <form className="mt-6 grid max-w-lg gap-4 rounded-[1.25rem] bg-white p-6 text-sm ring-1 ring-brand-ink/10" onSubmit={submit}>
-          <p className="text-brand-ink/65">Reviews are from people who bought this product. Enter the order it was in so we can check.</p>
+        <form className="panel mt-4 grid max-w-xl gap-5 p-5 text-sm sm:p-7" onSubmit={submit}>
+          <p className="leading-relaxed text-brand-ink/65">Reviews are from people who bought this product. Enter the order it was in so we can check.</p>
           <fieldset>
             <legend className="font-medium">Your rating</legend>
-            <div className="mt-2 flex gap-1">
+            <div className="mt-2 -ms-1.5 flex">
               {[1, 2, 3, 4, 5].map((n) => (
-                <label key={n} className="cursor-pointer">
+                <label key={n} className="group cursor-pointer p-1.5">
                   <input type="radio" name="rating" value={n} checked={rating === n} onChange={() => setRating(n)} className="peer sr-only" />
-                  <Star aria-hidden className={`size-8 rounded peer-focus-visible:outline-2 peer-focus-visible:outline-brand-ink ${n <= rating ? "fill-brand-ink text-brand-ink" : "text-brand-ink/30"}`} />
+                  <Star aria-hidden className={cn("size-8 rounded transition-transform group-hover:scale-110 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-ink", n <= rating ? "fill-brand-ink text-brand-ink" : "text-brand-ink/25 group-hover:text-brand-ink/50")} />
                   <span className="sr-only">{n} {n === 1 ? "star" : "stars"}</span>
                 </label>
               ))}
             </div>
           </fieldset>
-          <label className="grid gap-1.5 font-medium">Your name<input name="name" required maxLength={60} autoComplete="given-name" className={`${input} font-normal`} /></label>
-          <label className="grid gap-1.5 font-medium">
-            <span>Your review <span className="font-normal text-brand-ink/50">(optional)</span></span>
-            <textarea name="body" rows={4} maxLength={1000} className="rounded-2xl border border-brand-ink/10 bg-white px-4 py-3 font-normal outline-none focus:border-brand-ink" />
+          <label className={label}>Your name<input name="name" required maxLength={60} autoComplete="given-name" className={input} /></label>
+          <label className={label}>
+            <span>Your review <span className="font-normal text-muted-foreground">(optional)</span></span>
+            <textarea name="body" rows={4} maxLength={1000} className={cn(input, "h-auto py-3 leading-relaxed")} />
           </label>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="grid gap-1.5 font-medium">Order number<input name="number" required autoComplete="off" className={`${input} font-normal`} /></label>
-            <label className="grid gap-1.5 font-medium">Phone on the order<input name="phone" required inputMode="tel" autoComplete="tel" className={`${input} font-normal`} /></label>
+            <label className={label}>Order number<input name="number" required autoComplete="off" className={input} /></label>
+            <label className={label}>Phone on the order<input name="phone" required inputMode="tel" autoComplete="tel" className={input} /></label>
           </div>
           {error && <p role="alert" className="text-destructive">{error}</p>}
-          <div className="flex gap-2">
-            <button type="submit" disabled={pending} className="h-11 rounded-full bg-brand-ink px-6 font-medium text-white disabled:opacity-60">{pending ? "Sending…" : "Send review"}</button>
-            <button type="button" className="h-11 rounded-full border border-brand-ink/15 px-6 font-medium" onClick={() => setOpen(false)}>Cancel</button>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={pending} className={cn(buttonVariants({ variant: "default", size: "default" }), "px-6")}>{pending ? "Sending…" : "Send review"}</button>
+            <button type="button" className={cn(buttonVariants({ variant: "outline", size: "default" }), "px-6")} onClick={() => setOpen(false)}>Cancel</button>
           </div>
         </form>
       )}
 
       {reviews.length > 0 && (
-        <ul className="mt-8 grid gap-4 md:grid-cols-2">
+        <ul className="mt-6 grid gap-4 md:grid-cols-2 min-[1600px]:grid-cols-3">
           {reviews.map((review, index) => (
-            <li key={index} className="rounded-[1.25rem] bg-white p-5 ring-1 ring-brand-ink/10">
+            <li key={index} className="panel flex flex-col p-5 sm:p-6">
               <Stars rating={review.rating} />
-              {review.body && <p className="mt-3 text-sm leading-relaxed whitespace-pre-line">{review.body}</p>}
-              <p className="mt-3 text-xs text-brand-ink/55">{review.name} · {review.on}</p>
+              {review.body && <p className="mt-3 text-sm leading-relaxed whitespace-pre-line text-brand-ink/80">{review.body}</p>}
+              <p className="mt-auto flex items-center gap-2.5 pt-4 text-xs text-brand-ink/55">
+                <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-ink/6 text-[11px] font-medium text-brand-ink uppercase">{review.name.trim().charAt(0)}</span>
+                <span className="min-w-0"><span className="font-medium text-brand-ink">{review.name}</span> · {review.on}</span>
+              </p>
             </li>
           ))}
         </ul>

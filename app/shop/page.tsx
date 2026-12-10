@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { SearchX } from "lucide-react";
 
-import { ProductCard } from "@/components/store/product-card";
+import { ProductGrid } from "@/components/store/product-card";
+import { buttonVariants } from "@/components/ui/button";
 import { ShopFilters } from "@/components/store/shop-filters";
 import { listStoreCategories, listStoreProducts } from "@/lib/server/store-catalog";
 
@@ -46,28 +48,33 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   const title = q ? `“${q}”` : picked.length === 1 ? picked[0] : "The range";
 
   return (
-    <div className="store-wrap py-10 md:py-14">
-      <div>
-        <p className="text-[11px] font-medium tracking-[0.18em] text-brand-ink/45 uppercase">Shop</p>
-        <h1 className="mt-2 font-serif text-5xl tracking-tight md:text-6xl">{title}</h1>
-        <p className="mt-3 text-sm text-brand-ink/50">{products.length} {products.length === 1 ? "piece" : "pieces"}</p>
+    <div className="store-wrap py-8 md:py-14">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-brand-ink/10 pb-6 md:pb-8">
+        <div className="min-w-0">
+          <p className="eyebrow">Shop</p>
+          <h1 className="mt-2 font-serif text-4xl leading-[1.05] tracking-tight break-words md:text-6xl">{title}</h1>
+        </div>
+        <p className="pb-1 text-sm text-brand-ink/55 tabular-nums">{products.length} {products.length === 1 ? "piece" : "pieces"}</p>
       </div>
 
-      <div className="mt-8 grid items-start gap-8 md:grid-cols-[240px_1fr]">
+      <div className="mt-6 grid items-start gap-x-10 gap-y-6 md:mt-8 lg:grid-cols-[260px_minmax(0,1fr)]">
+        <div className="lg:sticky lg:top-28">
         <ShopFilters
           key={`${q}|${category}|${sort}|${minText}|${maxText}|${inStock}`}
           categories={categories}
           values={{ q, categories: picked, sort, min: minText, max: maxText, inStock }}
         />
+        </div>
         <div>
           {products.length === 0 ? (
-            <p className="text-sm text-brand-ink/60">Nothing matches. <Link href="/shop" className="underline">Clear the filters</Link>.</p>
-          ) : (
-            <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-6 min-[1600px]:grid-cols-4 min-[2200px]:grid-cols-5">
-              {products.map((product) => (
-                <ProductCard key={product.code} product={product} />
-              ))}
+            <div className="panel grid place-items-center px-6 py-16 text-center">
+              <span className="grid size-14 place-items-center rounded-full bg-brand-ink/5"><SearchX aria-hidden className="size-6 text-brand-ink/50" /></span>
+              <p className="mt-4 font-serif text-2xl tracking-tight">Nothing matches.</p>
+              <p className="mt-2 max-w-xs text-sm text-brand-ink/60">Try another word, or take a filter off.</p>
+              <Link href="/shop" className={`${buttonVariants({ variant: "outline" })} mt-6`}>Clear the filters</Link>
             </div>
+          ) : (
+            <ProductGrid products={products} className="lg:grid-cols-3 min-[1600px]:grid-cols-4 min-[2200px]:grid-cols-5" />
           )}
         </div>
       </div>

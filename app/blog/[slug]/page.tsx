@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 
+import { PlainText } from "@/components/store/plain-text";
 import { getShopPost } from "@/lib/server/posts";
 
 export default async function BlogPostPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -9,18 +11,22 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   if (!post) notFound();
 
   return (
-    <article className="store-wrap py-12 md:py-16">
-      <Link href="/blog" className="text-sm text-brand-ink/55">
-        Blog
-      </Link>
-      <h1 className="mt-4 max-w-2xl font-serif text-5xl leading-[1.02] tracking-tight">{post.title}</h1>
-      {post.excerpt && <p className="mt-5 max-w-2xl text-base text-brand-ink/60">{post.excerpt}</p>}
+    <article className="store-wrap py-10 md:py-16">
+      <div className="mx-auto max-w-2xl">
+        <Link href="/blog" className="eyebrow inline-flex items-center gap-1.5 transition-colors hover:text-brand-ink">
+          <ArrowLeft className="size-3.5 rtl:rotate-180" />
+          Blog
+        </Link>
+        <h1 className="mt-4 font-serif text-4xl leading-[1.05] tracking-tight text-balance sm:text-5xl md:text-6xl">{post.title}</h1>
+        {post.excerpt && <p className="mt-5 text-lg leading-relaxed text-pretty text-brand-ink/65">{post.excerpt}</p>}
+      </div>
       {post.imageUrl && (
         // Signed storage URL, not a layout image.
-         
-        <img src={post.imageUrl} alt="" className="mt-10 max-h-[28rem] w-full rounded-2xl object-cover" />
+        <img src={post.imageUrl} alt="" className="mx-auto mt-8 max-h-[32rem] w-full max-w-4xl rounded-3xl object-cover ring-1 ring-brand-ink/8 md:mt-12" />
       )}
-      <div className="mt-10 max-w-2xl whitespace-pre-wrap text-sm leading-relaxed text-brand-ink/80">{post.body}</div>
+      <div className="mx-auto mt-8 max-w-2xl border-t border-brand-ink/10 pt-8 md:mt-12 md:pt-12">
+        <PlainText body={post.body} className="text-brand-ink/80" />
+      </div>
     </article>
   );
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { PageIntro } from "@/components/store/page-intro";
 import { PolicyPage } from "@/components/store/policy-page";
+import { buttonVariants } from "@/components/ui/button";
 import { policyText } from "@/lib/server/store-content";
 
 export const metadata = { title: "Delivery · Zaroori" };
@@ -18,27 +19,29 @@ export default async function DeliveryPage() {
   if (custom) return <PolicyPage title="Delivery" body={custom} />;
 
   return (
-    <div className="store-wrap py-12 md:py-16">
+    <div className="store-wrap py-10 md:py-16">
       <PageIntro
         eyebrow="Delivery"
         title="Wallet, card, or cash at the door."
         lede="Delivery is across Pakistan, to the address you write at checkout. We do not quote a day we cannot keep."
       />
-      <ol className="mt-14 grid gap-8 md:grid-cols-3">
+      <ol className="mt-12 grid gap-4 md:mt-16 md:grid-cols-3 md:gap-5">
         {STEPS.map((step) => (
-          <li key={step.n} className="border-t border-brand-ink/15 pt-4">
-            <p className="text-[11px] font-medium tracking-[0.16em] text-brand-ink/40">{step.n}</p>
-            <h2 className="mt-2 font-serif text-2xl tracking-tight">{step.title}</h2>
-            <p className="mt-2 text-sm leading-relaxed text-brand-ink/65">{step.body}</p>
+          <li key={step.n} className="panel p-6 md:p-8">
+            <p className="grid size-11 place-items-center rounded-full bg-brand-yellow text-[13px] font-semibold tabular-nums text-brand-ink">{step.n}</p>
+            <h2 className="mt-5 font-serif text-2xl tracking-tight">{step.title}</h2>
+            <p className="mt-2 text-[15px] leading-relaxed text-brand-ink/65">{step.body}</p>
           </li>
         ))}
       </ol>
-      <p className="mt-12 max-w-xl text-sm leading-relaxed text-brand-ink/60">
-        JazzCash, EasyPaisa, and card are recorded on the order. This page does not charge the wallet or the card. Cash is paid to the rider.
-      </p>
-      <Link href="/checkout" className="mt-6 inline-flex h-12 items-center rounded-full bg-brand-yellow px-6 text-sm font-semibold text-brand-ink">
-        Go to checkout
-      </Link>
+      <div className="mt-10 flex flex-col items-start gap-6 border-t border-brand-ink/10 pt-8 md:mt-14 md:flex-row md:items-center md:justify-between md:pt-10">
+        <p className="max-w-xl text-[15px] leading-relaxed text-brand-ink/65">
+          JazzCash, EasyPaisa, and card are recorded on the order. This page does not charge the wallet or the card. Cash is paid to the rider.
+        </p>
+        <Link href="/checkout" className={buttonVariants({ variant: "brand", size: "lg" })}>
+          Go to checkout
+        </Link>
+      </div>
     </div>
   );
 }

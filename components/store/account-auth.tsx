@@ -2,12 +2,19 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 
+import { buttonVariants } from "@/components/ui/button";
+import { fieldClass } from "@/components/ui/input";
 import { accountPost } from "@/lib/store/account-client";
+import { cn } from "@/lib/utils";
 
-const input = "h-12 rounded-full border border-brand-ink/10 bg-white px-4 font-normal outline-none focus:border-brand-ink";
-const label = "grid gap-2 text-sm font-medium";
-const submit = "h-12 rounded-full bg-brand-ink text-sm font-medium text-white disabled:opacity-60";
+const input = cn(fieldClass, "font-normal");
+const label = "grid gap-1.5 text-sm font-medium";
+const hint = "font-normal text-muted-foreground";
+const submit = cn(buttonVariants({ size: "lg" }), "mt-1 w-full");
+const card = "panel mt-8 p-6 sm:p-8";
+const errorBox = "rounded-xl bg-destructive/8 px-3.5 py-2.5 text-sm text-destructive";
 
 type Mode = "login" | "register" | "forgot";
 
@@ -34,10 +41,20 @@ export function AccountAuth() {
   const change = (next: Mode) => { setMode(next); setError(null); setNote(null); };
 
   return (
-    <div className="mt-10 max-w-lg">
-      <div role="tablist" aria-label="Sign in or make an account" className="inline-flex rounded-full bg-white p-1 ring-1 ring-brand-ink/10">
+    <div className={card}>
+      <div role="tablist" aria-label="Sign in or make an account" className="grid grid-cols-2 gap-1 rounded-full bg-brand-ink/6 p-1">
         {([["login", "Sign in"], ["register", "New account"]] as const).map(([key, text]) => (
-          <button key={key} type="button" role="tab" aria-selected={mode === key} onClick={() => change(key)} className={`h-10 rounded-full px-5 text-sm font-medium ${mode === key ? "bg-brand-ink text-white" : ""}`}>
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={mode === key}
+            onClick={() => change(key)}
+            className={cn(
+              "h-10 rounded-full px-4 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/25",
+              mode === key ? "bg-white text-brand-ink shadow-sm ring-1 ring-brand-ink/8" : "text-brand-ink/60 hover:text-brand-ink",
+            )}
+          >
             {text}
           </button>
         ))}
@@ -48,7 +65,7 @@ export function AccountAuth() {
         <label className={label}>Phone<input name="phone" required inputMode="tel" autoComplete="tel" minLength={6} maxLength={20} className={input} /></label>
         {mode === "register" && (
           <label className={label}>
-            <span>Email <span className="font-normal text-brand-ink/50">(optional, lets you reset your password)</span></span>
+            <span>Email <span className={hint}>(optional, lets you reset your password)</span></span>
             <input name="email" type="email" maxLength={120} autoComplete="email" className={input} />
           </label>
         )}
@@ -56,16 +73,21 @@ export function AccountAuth() {
           <label className={label}>
             Password
             <input name="password" type="password" required minLength={mode === "register" ? 8 : 1} maxLength={200} autoComplete={mode === "register" ? "new-password" : "current-password"} className={input} />
-            {mode === "register" && <span className="font-normal text-brand-ink/55">8 characters or more.</span>}
+            {mode === "register" && <span className={cn(hint, "text-[13px]")}>8 characters or more.</span>}
           </label>
         )}
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        {note && <p role="status" className="text-sm text-brand-ink/70">{note}</p>}
+        {error && <p role="alert" className={errorBox}>{error}</p>}
+        {note && <p role="status" className="rounded-xl bg-brand-ink/5 px-3.5 py-2.5 text-sm text-brand-ink/75">{note}</p>}
         <button type="submit" disabled={pending} className={submit}>
           {pending ? "One moment…" : mode === "login" ? "Sign in" : mode === "register" ? "Make my account" : "Email me a reset link"}
         </button>
-        {mode === "login" && <button type="button" className="justify-self-start text-sm underline underline-offset-4" onClick={() => change("forgot")}>Forgot your password?</button>}
-        {mode === "forgot" && <button type="button" className="justify-self-start text-sm underline underline-offset-4" onClick={() => change("login")}>Back to sign in</button>}
+        {mode === "login" && <button type="button" className="text-link justify-self-center text-sm text-brand-ink/75" onClick={() => change("forgot")}>Forgot your password?</button>}
+        {mode === "forgot" && (
+          <button type="button" className="inline-flex items-center gap-1.5 justify-self-center text-sm text-brand-ink/75 hover:text-brand-ink" onClick={() => change("login")}>
+            <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />
+            <span className="text-link">Back to sign in</span>
+          </button>
+        )}
       </form>
     </div>
   );
@@ -77,7 +99,7 @@ export function ResetPassword({ token }: { token: string }) {
   const [pending, setPending] = useState(false);
   return (
     <form
-      className="mt-10 grid max-w-lg gap-4"
+      className={cn(card, "grid gap-4")}
       onSubmit={(e) => {
         e.preventDefault();
         const password = String(new FormData(e.currentTarget).get("password") ?? "");
@@ -92,7 +114,7 @@ export function ResetPassword({ token }: { token: string }) {
       }}
     >
       <label className={label}>New password<input name="password" type="password" required minLength={8} maxLength={200} autoComplete="new-password" className={input} /></label>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className={errorBox}>{error}</p>}
       <button type="submit" disabled={pending || !token} className={submit}>{pending ? "Saving…" : "Save and sign in"}</button>
     </form>
   );

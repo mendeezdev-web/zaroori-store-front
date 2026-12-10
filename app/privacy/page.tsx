@@ -1,5 +1,5 @@
-import { PageIntro } from "@/components/store/page-intro";
-import { PolicyPage } from "@/components/store/policy-page";
+import { PROSE } from "@/components/store/plain-text";
+import { PolicyPage, ReadingPage } from "@/components/store/policy-page";
 import { policyText } from "@/lib/server/store-content";
 import { storeExtras } from "@/lib/server/store-extras";
 
@@ -14,13 +14,12 @@ export default async function PrivacyPage() {
   const adCompanies = [pixels.meta && "Meta (Facebook and Instagram)", pixels.ga4 && "Google", pixels.tiktok && "TikTok"].filter(Boolean);
 
   return (
-    <div className="store-wrap py-12 md:py-16">
-      <PageIntro
-        eyebrow="Privacy"
-        title="The order is the record."
-        lede="Checkout asks for a name, a phone number, and an address, and an email if you want order updates. That is what we keep, with the products and the payment method you picked."
-      />
-      <div className="mt-14 grid max-w-3xl gap-8 text-sm leading-relaxed text-brand-ink/70">
+    <ReadingPage
+      eyebrow="Privacy"
+      title="The order is the record."
+      lede="Checkout asks for a name, a phone number, and an address, and an email if you want order updates. That is what we keep, with the products and the payment method you picked."
+    >
+      <div className={PROSE}>
         <p>A note left on the contact page stays in this browser until you check out or clear the cart. It is not sent to us until it rides along on the order.</p>
         <p>Staff who pack orders can read those fields. Buy prices, vendors, and margins stay on the team dashboard and are not on this site.</p>
         <p>If you fill in the checkout and do not finish, the name, phone, address and cart you entered are kept so the team can ask whether you still want the order.</p>
@@ -31,6 +30,6 @@ export default async function PrivacyPage() {
         )}
         <p>You can order without an account. If you make one, we keep your name, phone, optional email, saved addresses and wishlist, and a scrambled form of your password that cannot be read back. If you leave an email at checkout and do not finish, we may send one reminder. We do not sell this list.</p>
       </div>
-    </div>
+    </ReadingPage>
   );
 }

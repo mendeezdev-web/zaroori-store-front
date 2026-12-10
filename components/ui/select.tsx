@@ -18,7 +18,7 @@ export function SelectTrigger({ className, children, ...props }: SelectPrimitive
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        "flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-brand-ink/15 bg-white px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-brand-ink/15",
+        "flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-input bg-white px-3.5 text-sm transition-[border-color,box-shadow] outline-none focus-visible:border-brand-ink focus-visible:ring-3 focus-visible:ring-ring/10 data-popup-open:border-brand-ink",
         typeof className === "string" ? className : undefined,
       )}
       {...props}
@@ -36,7 +36,7 @@ export function SelectContent({ className, children, ...props }: SelectPrimitive
         <SelectPrimitive.Popup
           data-slot="select-content"
           className={cn(
-            "max-h-72 w-(--anchor-width) overflow-y-auto rounded-lg border border-brand-ink/10 bg-white p-1 shadow-md",
+            "max-h-72 w-(--anchor-width) overflow-y-auto rounded-xl border border-brand-ink/10 bg-white p-1 shadow-lift",
             typeof className === "string" ? className : undefined,
           )}
           {...props}

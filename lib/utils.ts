@@ -1,3 +1,2 @@
-export function cn(...parts: Array<string | false | null | undefined>) {
-  return parts.filter(Boolean).join(" ");
-}
+// Joins class names and lets a later Tailwind class win over an earlier one (clsx + tailwind-merge in one).
+export { cn } from "cn";

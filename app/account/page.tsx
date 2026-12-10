@@ -13,12 +13,18 @@ export default async function AccountPage() {
   const account = await currentAccount();
   if (!account) {
     return (
-      <div className="store-wrap py-12 md:py-16">
-        <PageIntro eyebrow="Account" title="Sign in, or make an account." lede="An account keeps your addresses, your wishlist and your orders in one place. You can still order without one." />
-        <AccountAuth />
-        <p className="mt-10 text-sm text-brand-ink/65">
-          Only want to check one order? <Link href="/order" className="underline decoration-brand-yellow decoration-2 underline-offset-4">Use its number and your phone</Link>.
-        </p>
+      <div className="store-wrap py-12 md:py-20">
+        <div className="mx-auto max-w-md">
+          <header className="text-center">
+            <p className="eyebrow">Account</p>
+            <h1 className="mt-3 font-serif text-4xl leading-[1.05] tracking-tight sm:text-5xl">Sign in, or make an account.</h1>
+            <p className="mt-4 text-[15px] leading-relaxed text-brand-ink/60">An account keeps your addresses, your wishlist and your orders in one place. You can still order without one.</p>
+          </header>
+          <AccountAuth />
+          <p className="mt-6 text-center text-sm text-brand-ink/65">
+            Only want to check one order? <Link href="/order" className="text-link text-brand-ink">Use its number and your phone</Link>.
+          </p>
+        </div>
       </div>
     );
   }

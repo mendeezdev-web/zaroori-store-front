@@ -1,5 +1,7 @@
+import { LayoutGrid } from "lucide-react";
 import Link from "next/link";
 
+import { EmptyState, PageIntro } from "@/components/store/page-intro";
 import { listStoreCategories, listStoreProducts } from "@/lib/server/store-catalog";
 import { CATEGORY_PHOTO } from "@/lib/store/category-photos";
 import { shopHref } from "@/lib/store/nav";
@@ -17,32 +19,32 @@ export default async function CategoriesPage() {
   }
 
   return (
-    <div className="store-wrap py-10 md:py-14">
-      <p className="text-[11px] font-medium tracking-[0.18em] text-brand-ink/45 uppercase">Shop</p>
-      <h1 className="mt-2 font-serif text-5xl tracking-tight md:text-6xl">Departments</h1>
-      <p className="mt-3 text-sm text-brand-ink/50">
-        {categories.length} {categories.length === 1 ? "department" : "departments"}
-      </p>
+    <div className="store-wrap py-10 md:py-16">
+      <PageIntro eyebrow="Shop" title="Departments">
+        <p className="mt-4 text-sm text-brand-ink/55">
+          {categories.length} {categories.length === 1 ? "department" : "departments"}
+        </p>
+      </PageIntro>
 
       {categories.length === 0 ? (
-        <p className="mt-8 text-sm text-brand-ink/60">
-          No departments yet. <Link href="/shop" className="underline">Open the shop</Link>.
-        </p>
+        <EmptyState icon={<LayoutGrid />} action="Open the shop" className="mt-10 md:mt-14">
+          No departments yet.
+        </EmptyState>
       ) : (
-        <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 md:mt-12 lg:grid-cols-4 min-[2200px]:grid-cols-6">
           {categories.map((category) => {
             const photo = CATEGORY_PHOTO[category.name] ?? products.find((product) => product.category === category.name)?.image_url;
             return (
-              <Link key={category.name} href={shopHref({ category: category.name })} className="group relative min-h-56 overflow-hidden rounded-[1.4rem] sm:min-h-72">
-                {photo ? (
-                  <img src={photo} alt="" className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105" />
-                ) : (
-                  <span className="absolute inset-0 bg-brand-paper" />
-                )}
-                <span className="absolute inset-0 bg-gradient-to-t from-brand-ink/75 via-brand-ink/10 to-transparent" />
-                <span className="relative flex min-h-56 flex-col justify-end p-4 text-white sm:min-h-72 sm:p-5">
-                  <span className="font-serif text-3xl tracking-tight">{category.name}</span>
-                  <span className="mt-1 text-sm text-white/75">{category.count} {category.count === 1 ? "product" : "products"}</span>
+              <Link
+                key={category.name}
+                href={shopHref({ category: category.name })}
+                className="group relative block aspect-[4/5] overflow-hidden rounded-3xl bg-brand-ink/20 ring-1 ring-brand-ink/8 outline-none focus-visible:ring-3 focus-visible:ring-ring/25 sm:aspect-[3/4]"
+              >
+                {photo && <img src={photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover transition duration-700 ease-out group-hover:scale-105" />}
+                <span className="absolute inset-0 bg-gradient-to-t from-brand-ink/80 via-brand-ink/15 to-transparent" />
+                <span className="absolute inset-x-0 bottom-0 flex flex-col p-4 text-white sm:p-6">
+                  <span className="font-serif text-2xl leading-tight tracking-tight break-words sm:text-3xl">{category.name}</span>
+                  <span className="mt-1 text-[13px] text-white/75 sm:text-sm">{category.count} {category.count === 1 ? "product" : "products"}</span>
                 </span>
               </Link>
             );
