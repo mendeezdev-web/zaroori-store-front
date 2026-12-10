@@ -11,7 +11,7 @@ import { ProductGallery } from "@/components/store/product-gallery";
 import { ProductReviews } from "@/components/store/product-reviews";
 import { WishlistButton } from "@/components/store/wishlist-button";
 import { productOptions } from "@/lib/server/store-content";
-import { productExtras, productReviews } from "@/lib/server/store-extras";
+import { productExtras, productReviews, storeExtras } from "@/lib/server/store-extras";
 import { storefront } from "@/lib/server/store-catalog";
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
@@ -38,6 +38,9 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
     productExtras(product.code),
     productReviews(product.code),
   ]);
+  const layout = (await storeExtras()).theme.product;
+  const shows = (part: (typeof layout.hide)[number]) => !layout.hide.includes(part);
+  const reviewsPart = shows("reviews") && <ProductReviews code={product.code} average={reviews.average} count={reviews.count} reviews={reviews.reviews} />;
   const photos = [product.image_url, ...extras.photos].filter((photo): photo is string => !!photo);
   const optionCodes = new Set(options.map((option) => option.code));
   const related = sameCategory.filter((p) => p.code !== product.code && !optionCodes.has(p.code)).slice(0, 3);
@@ -66,7 +69,7 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
           <p className="mt-4">
             <Price amount={product.sell_price} compare={product.compare_at} className="font-serif text-5xl tracking-tight md:text-6xl" />
           </p>
-          <p className="mt-4 max-w-sm text-sm leading-relaxed text-brand-ink/60">Priced in rupees. Pay by JazzCash, EasyPaisa, card, or cash on delivery. The phone you leave at checkout is how we reach you.</p>
+          {shows("note") && <p className="mt-4 max-w-sm text-sm leading-relaxed text-brand-ink/60">Priced in rupees. Pay by JazzCash, EasyPaisa, card, or cash on delivery. The phone you leave at checkout is how we reach you.</p>}
           {options.length > 1 && (
             <nav aria-label="Options" className="mt-6">
               <p className="text-[11px] font-medium tracking-[0.16em] text-brand-ink/40 uppercase">Options</p>
@@ -89,7 +92,7 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
           {extras.description && <div className="mt-6"><PlainText body={extras.description} /></div>}
           <AddToCart code={product.code} stock={product.stock_qty} price={product.sell_price} />
           <WishlistButton code={product.code} />
-          <dl className="mt-10 grid grid-cols-2 gap-4 border-t border-brand-ink/10 pt-6 text-sm">
+          {shows("details") && <dl className="mt-10 grid grid-cols-2 gap-4 border-t border-brand-ink/10 pt-6 text-sm">
             <div>
               <dt className="text-[11px] font-medium tracking-[0.16em] text-brand-ink/40 uppercase">Category</dt>
               <dd className="mt-1">{product.category}</dd>
@@ -106,11 +109,11 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
               <dt className="text-[11px] font-medium tracking-[0.16em] text-brand-ink/40 uppercase">In stock</dt>
               <dd className="mt-1">{product.stock_qty}</dd>
             </div>
-          </dl>
+          </dl>}
         </div>
       </div>
-      <ProductReviews code={product.code} average={reviews.average} count={reviews.count} reviews={reviews.reviews} />
-      {related.length > 0 && (
+      {!layout.relatedFirst && reviewsPart}
+      {shows("related") && related.length > 0 && (
         <section className="mt-20">
           <h2 className="font-serif text-3xl tracking-tight">Also in {product.category}</h2>
           <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 min-[2200px]:grid-cols-4">
@@ -120,6 +123,7 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
           </div>
         </section>
       )}
+      {layout.relatedFirst && reviewsPart}
     </div>
   );
 }
