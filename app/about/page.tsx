@@ -24,7 +24,7 @@ export default function AboutPage() {
         </article>
         <article className="panel p-6 md:p-8">
           <h2 className="font-serif text-2xl tracking-tight">How an order starts</h2>
-          <p className="mt-3 text-[15px] leading-relaxed text-brand-ink/65">Add a piece to the cart, leave your name, phone, and address, then choose JazzCash, EasyPaisa, card, or cash on delivery.</p>
+          <p className="mt-3 text-[15px] leading-relaxed text-brand-ink/65">Add a piece to the cart, leave your name, phone, and address, then pay the rider in cash when it arrives.</p>
         </article>
       </div>
       <div className="mt-10 border-t border-brand-ink/10 pt-8 md:mt-14 md:pt-10">

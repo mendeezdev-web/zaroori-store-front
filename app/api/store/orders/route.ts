@@ -13,7 +13,8 @@ const bodySchema = z.object({
   phone: z.string().trim().min(6).max(20),
   address: z.string().trim().min(4).max(500),
   note: z.string().trim().max(500).optional().default(""),
-  method: z.enum(["jazzcash", "easypaisa", "card", "cod"]),
+  // Cash on delivery is the only way to pay.
+  method: z.enum(["cod"]),
   items: z.array(z.object({ code: z.string().min(1).max(40), qty: z.number().int().min(1).max(99) })).min(1).max(30),
   code: z.string().trim().max(40).optional().default(""),
   city: z.string().trim().max(60).optional().default(""),

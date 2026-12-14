@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
-import { Banknote, Check, ChevronDown, CreditCard, MapPin, ShoppingBag, Wallet, type LucideIcon } from "lucide-react";
+import { Banknote, Check, ChevronDown, MapPin, ShoppingBag, type LucideIcon } from "lucide-react";
 
 import { clearCart, readCart, readNote, type CartLine } from "@/lib/store/cart";
 import { Price } from "@/components/store/price";
@@ -18,9 +18,7 @@ import { ProductThumb } from "@/components/store/product-card";
 import { cn } from "@/lib/utils";
 
 const METHODS = [
-  { id: "jazzcash", label: "JazzCash", note: "Wallet or account" },
-  { id: "easypaisa", label: "EasyPaisa", note: "Wallet or account" },
-  { id: "card", label: "Card", note: "Visa or Mastercard" },
+  // Cash on delivery is the only way to pay. Add a line here, and in the orders route, to offer another.
   { id: "cod", label: "Cash on delivery", note: "Pay the rider" },
 ] as const;
 type MethodId = (typeof METHODS)[number]["id"];
@@ -41,7 +39,7 @@ type Quote = {
   cities: string[];
 };
 
-const METHOD_ICON: Record<MethodId, LucideIcon> = { jazzcash: Wallet, easypaisa: Wallet, card: CreditCard, cod: Banknote };
+const METHOD_ICON: Record<MethodId, LucideIcon> = { cod: Banknote };
 
 const CHECKOUT_KEY = "zaroori-checkout";
 
@@ -60,7 +58,7 @@ function checkoutId(): string | undefined {
 }
 
 export function CheckoutView() {
-  const [method, setMethod] = useState<MethodId>("jazzcash");
+  const [method, setMethod] = useState<MethodId>("cod");
   const [lines, setLines] = useState<Array<{ line: CartLine; product: StoreProduct | null }>>([]);
   const [note, setNote] = useState("");
   const [empty, setEmpty] = useState(false);
@@ -148,7 +146,6 @@ export function CheckoutView() {
           if (body.unavailable) setCanQuote(false);
           else if (res.ok) {
             setQuote(body);
-            if (body.methods?.length) setMethod((current) => (body.methods.includes(current) ? current : (body.methods[0] as MethodId)));
           }
         })
         .catch(() => undefined);
@@ -190,7 +187,8 @@ export function CheckoutView() {
       .finally(() => setGiftPending(false));
   };
 
-  const methods = quote?.methods?.length ? METHODS.filter((item) => quote.methods.includes(item.id)) : METHODS;
+  // Whatever a store saved earlier, cash on delivery is what is offered.
+  const methods = METHODS;
   const total = quote ? quote.total : productTotal;
   const giftPays = gift ? Math.min(gift.balance, total) : 0;
   const toPay = total - giftPays;
@@ -219,15 +217,12 @@ export function CheckoutView() {
           <p className="mt-4 leading-relaxed text-brand-ink/65">
             {placed.due === 0
               ? "The team can see this order. Stock for these pieces has been taken off the shelf. It is paid, so we will pack it next."
-              : method === "cod"
-                ? "The team can see this order. Stock for these pieces has been taken off the shelf. Pay the rider in cash when it arrives."
-                : "The team can see this order. Stock for these pieces has been taken off the shelf. We pack after the payment is confirmed."}
+              : "The team can see this order. Stock for these pieces has been taken off the shelf. Pay the rider in cash when it arrives."}
           </p>
           {placed.instructions && placed.due !== 0 && (
             <div className="mt-6 rounded-2xl bg-brand-paper p-5 ring-1 ring-brand-ink/8">
               <p className="eyebrow">How to pay</p>
               <p className="mt-2 text-sm leading-relaxed whitespace-pre-line">{placed.instructions}</p>
-              {method !== "cod" && <p className="mt-3 text-sm leading-relaxed text-brand-ink/65">After paying, open “Check this order” and enter the transaction number so we can match your payment.</p>}
             </div>
           )}
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
@@ -417,7 +412,7 @@ export function CheckoutView() {
           <Button type="submit" variant="brand" size="lg" disabled={pending || items.length === 0} className="h-14 w-full text-base tabular-nums">
             {pending ? "Placing…" : `Place order · ${rupees(toPay)}`}
           </Button>
-          <p className="text-sm leading-relaxed text-brand-ink/55">The order is saved for the team. The payment method is recorded. Stock comes off the product until the order is cancelled.</p>
+          <p className="text-sm leading-relaxed text-brand-ink/55">The order is saved for the team. You pay the rider in cash when it arrives. Stock comes off the product until the order is cancelled.</p>
         </form>
 
         <aside className="panel order-first min-w-0 p-5 sm:p-6 lg:sticky lg:top-28 lg:order-last">

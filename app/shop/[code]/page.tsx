@@ -104,7 +104,7 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
           {shows("note") && (
             <div className="mt-6 flex gap-3 rounded-2xl bg-brand-ink/4 p-4">
               <Wallet aria-hidden className="mt-0.5 size-[18px] shrink-0 text-brand-ink/55" />
-              <p className="text-sm leading-relaxed text-brand-ink/65">Priced in rupees. Pay by JazzCash, EasyPaisa, card, or cash on delivery. The phone you leave at checkout is how we reach you.</p>
+              <p className="text-sm leading-relaxed text-brand-ink/65">Priced in rupees. Pay in cash when it is delivered. The phone you leave at checkout is how we reach you.</p>
             </div>
           )}
           <ul className="mt-3 grid grid-cols-2 gap-3 text-sm">

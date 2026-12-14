@@ -86,14 +86,14 @@ const SERVICES = [
 
 const STEPS = [
   { n: "01", title: "Pick a piece", body: "Search, or open a department. The price on the card is the price at checkout." },
-  { n: "02", title: "Leave a number", body: "Name, phone, and address. JazzCash, EasyPaisa, or card is recorded with the order." },
+  { n: "02", title: "Leave a number", body: "Name, phone, and address. You pay the rider in cash when it arrives." },
   { n: "03", title: "We pack it", body: "Stock comes off the shelf when the order is placed. We use your phone if we need you." },
 ];
 
 const NOTES = [
   { icon: Wallet, title: "Rupee prices", body: "The price on the card is the price you pay. No hidden fee on the product." },
   { icon: Warehouse, title: "What is on the shelf", body: "Stock comes off when an order is placed, and the card says when it is gone." },
-  { icon: Truck, title: "Order by phone", body: "Leave a number at checkout. JazzCash, EasyPaisa, or card is recorded with the order." },
+  { icon: Truck, title: "Order by phone", body: "Leave a number at checkout. You pay the rider in cash when it arrives." },
 ];
 
 export function HomeLanding({ products, categories, home, collection }: {

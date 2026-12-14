@@ -25,7 +25,7 @@ export function StoreFooter({ menu = [], contact, name = "Zaroori" }: { menu?: M
           </div>
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/60">Household essentials, priced in rupees, for the house you actually live in.</p>
           <ul className="mt-5 flex flex-wrap gap-1.5 text-[11px] font-medium text-white/70" aria-label="Ways to pay">
-            {["JazzCash", "EasyPaisa", "Card", "Cash on delivery"].map((method) => (
+            {["Cash on delivery"].map((method) => (
               <li key={method} className="rounded-full border border-white/15 px-2.5 py-1">{method}</li>
             ))}
           </ul>

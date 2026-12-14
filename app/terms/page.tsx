@@ -16,7 +16,7 @@ export default async function TermsPage() {
       lede="Amounts are in rupees. Placing an order takes those pieces off the shelf."
     >
       <div className={PROSE}>
-        <p>JazzCash, EasyPaisa, and card are recorded on the order. This site does not charge the wallet or the card. We pack those orders after someone on the team confirms the payment. Cash on delivery is paid to the rider, then marked paid.</p>
+        <p>Every order is cash on delivery. This site does not charge anything online. The cash is paid to the rider, then the order is marked paid.</p>
         <p>An order that has not been delivered can be cancelled. The pieces go back on the shelf.</p>
       </div>
     </ReadingPage>
