@@ -1,5 +1,5 @@
 import { HomeLanding } from "@/components/store/home-landing";
-import { listStoreCategories, listStoreProducts } from "@/lib/server/store-catalog";
+import { listLiveSales, listStoreCategories, listStoreProducts } from "@/lib/server/store-catalog";
 import { getStoreCollection } from "@/lib/server/store-content";
 import { storeExtras } from "@/lib/server/store-extras";
 
@@ -19,8 +19,10 @@ export default async function ShopHome() {
     );
   }
 
+  // The sales running now. The home page works without them, so a failure here only hides their banners.
+  const sales = await listLiveSales().catch(() => []);
   const { home } = await storeExtras();
   const wanted = home.sections.some((section) => section.key === "collection" && section.on) && home.collection ? await getStoreCollection(home.collection) : null;
   const collection = wanted ? { slug: wanted.collection.slug, title: wanted.collection.title, products: wanted.products } : null;
-  return <HomeLanding products={products} categories={categories} home={home} collection={collection} />;
+  return <HomeLanding products={products} categories={categories} sales={sales} home={home} collection={collection} />;
 }

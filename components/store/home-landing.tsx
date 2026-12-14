@@ -5,7 +5,7 @@ import { ArrowRight, ArrowUpRight, PackageCheck, Search, Tag, Truck, Wallet, War
 import { Price } from "@/components/store/price";
 import { ProductCard, ProductGrid, ProductMedia } from "@/components/store/product-card";
 import { buttonVariants } from "@/components/ui/button";
-import type { StoreCategory, StoreProduct } from "@/lib/server/store-catalog";
+import type { StoreCategory, StoreProduct, StoreSale } from "@/lib/server/store-catalog";
 import { PlainText } from "@/components/store/plain-text";
 import { CATEGORY_PHOTO } from "@/lib/store/category-photos";
 import { blockKey, type HomeBlock, type HomeConfig, type HomeSection } from "@/lib/store/extras";
@@ -96,16 +96,19 @@ const NOTES = [
   { icon: Truck, title: "Order by phone", body: "Leave a number at checkout. You pay the rider in cash when it arrives." },
 ];
 
-export function HomeLanding({ products, categories, home, collection }: {
+export function HomeLanding({ products, categories, sales, home, collection }: {
   products: StoreProduct[];
   categories: StoreCategory[];
+  /** The sales running now, soonest to end first. */
+  sales: StoreSale[];
   /** What the home page shows and in what order, set in the dashboard under Online Store, Theme. */
   home: HomeConfig;
   collection: { slug: string; title: string; products: StoreProduct[] } | null;
 }) {
   const featured = products[0];
   const promos = products.slice(1, 3);
-  const onSale = products.filter((product) => product.compare_at != null).slice(0, 4);
+  const onSale = products.filter((product) => product.compare_at != null).slice(0, 8);
+  const endsOn = (sale: StoreSale) => new Date(sale.ends_at).toLocaleDateString("en-PK", { day: "numeric", month: "long", timeZone: "Asia/Karachi" });
   const photoFor = (category: StoreCategory) => CATEGORY_PHOTO[category.name] ?? products.find((product) => product.category === category.name)?.image_url;
 
   const hero = (
@@ -156,10 +159,33 @@ export function HomeLanding({ products, categories, home, collection }: {
         </ul>
       </section>
     ),
-    sale: onSale.length > 0 && (
+    sale: (sales.length > 0 || onSale.length > 0) && (
       <section className={SECTION}>
         <SectionHead title="On sale" href="/sale" label="All sales" />
-        <ProductGrid products={onSale} className="mt-6 md:mt-8" />
+        {sales.length > 0 && (
+          <ul className={cn("mt-6 grid gap-3 md:mt-8 md:gap-4", sales.length > 1 && "sm:grid-cols-2")}>
+            {sales.slice(0, 4).map((sale) => (
+              <li key={sale.slug}>
+                <Link
+                  href={`/sale/${sale.slug}`}
+                  className="group relative flex h-full min-h-40 flex-col overflow-hidden rounded-3xl bg-brand-ink p-6 text-white outline-none transition-shadow duration-300 hover:shadow-xl hover:shadow-brand-ink/15 focus-visible:ring-3 focus-visible:ring-ring/25 md:p-8"
+                >
+                  <span aria-hidden className="absolute -end-10 -top-10 size-36 rounded-full bg-brand-yellow/90 transition-transform duration-700 ease-out group-hover:scale-110" />
+                  <p className="relative max-w-[78%] font-serif text-2xl leading-tight tracking-tight text-balance md:text-3xl">{sale.title}</p>
+                  {sale.blurb && <p className="relative mt-2 max-w-md text-sm leading-relaxed text-white/70">{sale.blurb}</p>}
+                  <p className="relative mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-6 text-sm">
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <span className="underline decoration-brand-yellow decoration-2 underline-offset-4">Open this sale</span>
+                      <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180" />
+                    </span>
+                    <span className="text-white/60">Ends {endsOn(sale)}</span>
+                  </p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {onSale.length > 0 && <ProductGrid products={onSale} className="mt-6 md:mt-8" />}
       </section>
     ),
     departments: categories.length > 0 && (
