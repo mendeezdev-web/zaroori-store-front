@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Noto_Naskh_Arabic, Unbounded } from "next/font/google";
+import { Bricolage_Grotesque, Noto_Naskh_Arabic, Nunito_Sans } from "next/font/google";
 
 import { CartDrawer } from "@/components/store/cart-drawer";
 import { Toaster } from "@/components/ui/sonner";
@@ -7,7 +7,8 @@ import { StoreFooter } from "@/components/store/store-footer";
 import { StoreHeader } from "@/components/store/store-header";
 import { Pixels } from "@/components/store/pixels";
 import { VisitBeacon } from "@/components/store/visit-beacon";
-import { storefront } from "@/lib/server/store-catalog";
+import { listStoreProducts, storefront } from "@/lib/server/store-catalog";
+import { defaultNav } from "@/lib/store/nav";
 import { storeDetails, storeMenus } from "@/lib/server/store-content";
 import { CurrencyProvider } from "@/components/store/currency";
 import { Language } from "@/components/store/language";
@@ -15,7 +16,8 @@ import { secondCurrency, storeExtras } from "@/lib/server/store-extras";
 import { siteOrigin } from "@/lib/server/which-store";
 import "./globals.css";
 
-const inter = Inter({
+// Kept under the name the stylesheet already reads for the body face.
+const inter = Nunito_Sans({
   variable: "--font-inter",
   subsets: ["latin"],
   display: "swap",
@@ -29,7 +31,7 @@ const urdu = Noto_Naskh_Arabic({
   preload: false,
 });
 
-const display = Unbounded({
+const display = Bricolage_Grotesque({
   variable: "--font-display",
   subsets: ["latin"],
   display: "swap",
@@ -49,7 +51,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export const revalidate = 60;
 
 export const viewport: Viewport = {
-  themeColor: "#E5F33C",
+  themeColor: "#FFD33F",
   width: "device-width",
   initialScale: 1,
 };
@@ -78,6 +80,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </html>
     );
   }
+  // The header's own links and its "Search N essentials" hint come from what is on the shelf.
+  const products = await listStoreProducts().catch(() => []);
   const hasPixels = Boolean(extras.pixels.meta || extras.pixels.ga4 || extras.pixels.tiktok);
   return (
     <html lang="en" className={`${inter.variable} ${display.variable} ${urdu.variable} antialiased`}>
@@ -85,9 +89,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="bg-brand-paper font-sans text-brand-ink">
         <CurrencyProvider value={currency}>
           <div className="flex min-h-dvh flex-col">
-            <StoreHeader announcement={shop.announcement} name={shop.name} menu={menus.main} />
+            <StoreHeader announcement={shop.announcement} name={shop.name} menu={menus.main.length > 0 ? menus.main : defaultNav(products)} count={products.length} />
             <main className="flex-1">{children}</main>
-            <StoreFooter name={shop.name} menu={menus.footer} contact={{ email: details.contactEmail, phone: details.contactPhone, address: details.address }} />
+            <StoreFooter name={shop.name} shop={menus.footer.length > 0 ? menus.footer : menus.main.length > 0 ? menus.main : defaultNav(products)} contact={{ email: details.contactEmail, phone: details.contactPhone, address: details.address }} />
           </div>
           <CartDrawer />
         </CurrencyProvider>

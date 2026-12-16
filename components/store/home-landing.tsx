@@ -1,27 +1,29 @@
 import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, PackageCheck, Search, Tag, Truck, Wallet, Warehouse } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Banknote, RefreshCw, Tag, Truck, Wallet, Warehouse } from "lucide-react";
 
 import { Price } from "@/components/store/price";
 import { ProductCard, ProductGrid, ProductMedia } from "@/components/store/product-card";
 import { buttonVariants } from "@/components/ui/button";
-import type { StoreCategory, StoreProduct, StoreSale } from "@/lib/server/store-catalog";
+import type { DeliveryTerms, StoreCategory, StoreProduct, StoreSale } from "@/lib/server/store-catalog";
 import { PlainText } from "@/components/store/plain-text";
 import { CATEGORY_PHOTO } from "@/lib/store/category-photos";
 import { blockKey, type HomeBlock, type HomeConfig, type HomeSection } from "@/lib/store/extras";
+import { rupees } from "@/lib/store/money";
 import { shopHref } from "@/lib/store/nav";
+import { categoryOrder, isSetCategory, priceSteps, rangeHref, rangeOf, RANGES, stepHref, toneOf } from "@/lib/store/ranges";
 import { cn } from "@/lib/utils";
 
-const SECTION = "store-wrap mt-14 md:mt-20";
+const SECTION = "store-wrap mt-12 md:mt-16";
 
 /** A section's title on the left and its "see all" link on the right. */
 function SectionHead({ title, href, label }: { title: string; href?: string; label?: string }) {
   return (
     <div className="flex items-end justify-between gap-4">
-      <h2 className="font-serif text-[1.7rem] leading-tight tracking-tight md:text-4xl">{title}</h2>
+      <h2 className="font-serif text-[1.75rem] leading-tight md:text-[2.25rem]">{title}</h2>
       {href && label && (
-        <Link href={href} className="group/more inline-flex shrink-0 items-center gap-1.5 pb-1 text-sm font-medium">
-          <span className="text-link">{label}</span>
+        <Link href={href} className="group/more inline-flex shrink-0 items-center gap-1.5 pb-1 text-sm font-bold">
+          <span className="underline decoration-brand-ink decoration-[1.5px] underline-offset-4">{label}</span>
           <ArrowRight aria-hidden className="size-4 transition-transform group-hover/more:translate-x-0.5 rtl:rotate-180" />
         </Link>
       )}
@@ -77,13 +79,6 @@ function TextPanel({ title, body }: { title: string; body: string }) {
   );
 }
 
-const SERVICES = [
-  { icon: Tag, title: "Plain prices", body: "What you see is the rupee price." },
-  { icon: PackageCheck, title: "Live stock", body: "The card says when a piece is gone." },
-  { icon: Wallet, title: "Wallet or card", body: "JazzCash, EasyPaisa, or card." },
-  { icon: Truck, title: "Packed to your door", body: "Name, phone, and an address." },
-];
-
 const STEPS = [
   { n: "01", title: "Pick a piece", body: "Search, or open a department. The price on the card is the price at checkout." },
   { n: "02", title: "Leave a number", body: "Name, phone, and address. You pay the rider in cash when it arrives." },
@@ -96,7 +91,19 @@ const NOTES = [
   { icon: Truck, title: "Order by phone", body: "Leave a number at checkout. You pay the rider in cash when it arrives." },
 ];
 
-export function HomeLanding({ products, categories, sales, home, collection }: {
+/** A small white tile holding one product photo, used in the hero and the range panels. */
+function PhotoTile({ product, className }: { product: StoreProduct; className?: string }) {
+  return (
+    <Link href={`/shop/${encodeURIComponent(product.code)}`} aria-label={product.name} className={cn("block aspect-square overflow-hidden rounded-2xl bg-white p-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/30", className)}>
+      {/* Signed store photo. next/image would need a remote pattern for every Supabase host. */}
+      {product.image_url && <img src={product.image_url} alt="" loading="lazy" className="size-full object-cover transition duration-500 hover:scale-[1.04]" />}
+    </Link>
+  );
+}
+
+const tileLabel = "text-[11px] font-extrabold tracking-[0.14em] uppercase";
+
+export function HomeLanding({ products, categories, sales, home, collection, delivery, name }: {
   products: StoreProduct[];
   categories: StoreCategory[];
   /** The sales running now, soonest to end first. */
@@ -104,54 +111,138 @@ export function HomeLanding({ products, categories, sales, home, collection }: {
   /** What the home page shows and in what order, set in the dashboard under Online Store, Theme. */
   home: HomeConfig;
   collection: { slug: string; title: string; products: StoreProduct[] } | null;
+  /** The delivery charge and the order value that makes it free, when the store has set them. */
+  delivery: DeliveryTerms | null;
+  /** The store's name, which leads the two range titles: "Zaroori Care", "Zaroori Home". */
+  name: string;
 }) {
   const featured = products[0];
   const promos = products.slice(1, 3);
-  const onSale = products.filter((product) => product.compare_at != null).slice(0, 8);
+  const onSale = products.filter((product) => product.compare_at != null).slice(0, 10);
   const endsOn = (sale: StoreSale) => new Date(sale.ends_at).toLocaleDateString("en-PK", { day: "numeric", month: "long", timeZone: "Asia/Karachi" });
   const photoFor = (category: StoreCategory) => CATEGORY_PHOTO[category.name] ?? products.find((product) => product.category === category.name)?.image_url;
 
+  // Sets are sold from their own shelf, so the price steps, the ranges and the top ten leave them out.
+  const setCategory = categories.find((category) => isSetCategory(category.name) && category.count > 0) ?? null;
+  const sets = setCategory ? products.filter((product) => product.category === setCategory.name) : [];
+  const plain = products.filter((product) => !isSetCategory(product.category));
+  const withPhoto = plain.filter((product) => product.image_url);
+  const steps = priceSteps(plain.map((product) => product.sell_price));
+  const ranked = plain.filter((product) => product.rank != null).sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
+  const fresh = plain.filter((product) => product.is_new);
+  // The best sellers when enough has sold to rank them, otherwise what is new, otherwise the start of the shelf.
+  const lead = ranked.length > 0 ? { title: `Top ${ranked.length} right now`, items: ranked } : fresh.length >= 5 ? { title: "New on the shelf", items: fresh.slice(0, 10) } : { title: "On the shelf", items: plain.slice(0, 10) };
+  const dearest = products.reduce((max, product) => Math.max(max, product.sell_price), 0);
+  const eyebrow = home.eyebrow || (dearest > 0 ? `Nothing over ${rupees(dearest)}` : "");
+  const stepNames = steps.map((step) => rupees(step.price));
+  const fixedPrices = new Set(plain.map((product) => product.sell_price)).size <= 3 && steps.length > 1;
+  const lede = `Small, useful care and home essentials for everyday jobs.${fixedPrices ? ` ${["One price", "Two prices", "Three prices"][steps.length - 1]}: ${stepNames.slice(0, -1).join(", ")} and ${stepNames.at(-1)}.` : ""}`;
+  const heroPhotos = [...ranked, ...withPhoto.filter((product) => product.rank == null)].filter((product) => product.image_url).slice(0, 6);
+  const ranges = RANGES.map((range) => {
+    const items = plain.filter((product) => rangeOf(product.category) === range.key);
+    const names = [...new Set(items.map((product) => product.category))].sort(categoryOrder);
+    return { ...range, items, names };
+  }).filter((range) => range.items.length > 0);
+  const needs = categories.filter((category) => category.count > 0).sort((a, b) => Number(isSetCategory(a.name)) - Number(isSetCategory(b.name)) || categoryOrder(a.name, b.name));
+
   const hero = (
-    <section className="store-wrap pt-4 md:pt-6">
-      <div className="relative isolate overflow-hidden rounded-[1.75rem] bg-brand-ink">
-        <img src="/landing/hero-home.jpg" alt="" fetchPriority="high" className="absolute inset-0 -z-10 size-full object-cover" />
-        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-brand-ink/85 via-brand-ink/30 to-brand-ink/5" />
-        <div className="flex min-h-[30rem] flex-col justify-end p-5 sm:p-8 md:min-h-[36rem] md:p-12 min-[2200px]:min-h-[44rem]">
-          <p className="text-[11px] font-medium tracking-[0.18em] text-white/75 uppercase">{home.eyebrow}</p>
-          <h1 className="mt-3 max-w-[13ch] font-serif text-[2.6rem] leading-[0.98] tracking-tight text-white sm:text-6xl md:text-7xl">{home.title}</h1>
-          <form action="/shop" role="search" className="mt-6 flex max-w-xl items-center gap-1 rounded-full bg-white p-1.5 shadow-lift">
-            <Search aria-hidden className="ms-3.5 size-4.5 shrink-0 text-brand-ink/40" />
-            <input name="q" type="search" placeholder="Search the market" aria-label="Search products" enterKeyHint="search" className="h-11 min-w-0 flex-1 bg-transparent px-2 text-base outline-none placeholder:text-brand-ink/40" />
-            <button type="submit" className={cn(buttonVariants({ size: "lg" }), "h-11 px-5")}>Search</button>
-          </form>
-          {categories.length > 0 && (
-            <ul className="scroll-row -mx-5 mt-4 flex gap-2 overflow-x-auto px-5 sm:mx-0 sm:flex-wrap sm:px-0">
-              {categories.slice(0, 6).map((category) => (
-                <li key={category.name} className="shrink-0">
-                  <Link href={shopHref({ category: category.name })} className="inline-flex h-9 items-center rounded-full border border-white/25 bg-white/10 px-3.5 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-brand-ink">
-                    {category.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
+    <section className="bg-brand-yellow">
+      <div className={cn("store-wrap grid items-center gap-10 py-10 md:py-14 lg:gap-14", heroPhotos.length >= 3 && "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]")}>
+        <div>
+          {eyebrow && <p className={tileLabel}>{eyebrow}</p>}
+          <h1 className="mt-3 max-w-[14ch] font-serif text-[2.75rem] leading-[0.98] sm:text-6xl lg:text-[4.25rem]">{home.title}</h1>
+          <p className="mt-5 max-w-md text-lg leading-relaxed">{lede}</p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Link href="#top" className={cn(buttonVariants({ size: "lg" }), "font-bold")}>{ranked.length > 0 ? `Shop the Top ${ranked.length}` : "Shop the shelf"}</Link>
+            {setCategory ? (
+              <Link href={shopHref({ category: setCategory.name })} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "border-[1.5px] border-brand-ink font-bold")}>See {setCategory.name}</Link>
+            ) : (
+              <Link href="/shop" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "border-[1.5px] border-brand-ink font-bold")}>See all {products.length}</Link>
+            )}
+          </div>
         </div>
+        {heroPhotos.length >= 3 && (
+          <div className="grid grid-cols-3 gap-3 md:gap-4">
+            {heroPhotos.map((product) => <PhotoTile key={product.code} product={product} className="shadow-[0_3px_0_var(--color-brand-ink)]" />)}
+          </div>
+        )}
       </div>
     </section>
   );
 
+  const services = [
+    { icon: Banknote, title: "Cash on delivery", body: "Pay at your door when it arrives." },
+    delivery?.freeOver
+      ? { icon: Truck, title: `Free delivery from ${rupees(delivery.freeOver)}`, body: `Under that, a flat ${rupees(delivery.fee)}.` }
+      : delivery && delivery.fee === 0
+        ? { icon: Truck, title: "Free delivery", body: "On every order." }
+        : { icon: Truck, title: "Delivered to your door", body: delivery ? `A flat ${rupees(delivery.fee)} an order.` : "The charge shows at checkout, before you order." },
+    { icon: RefreshCw, title: "Returns and replacement", body: "Blunt, broken or leaking? Tell us." },
+    { icon: Tag, title: dearest > 0 ? `Nothing over ${rupees(dearest)}` : "Plain prices", body: "The price on the card is the price at checkout." },
+  ];
+
   const blocks: Record<HomeSection, ReactNode> = {
+    prices: (steps.length > 0 || setCategory) && (
+      <section className="store-wrap mt-10 md:mt-12">
+        <ul className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+          {steps.map((step, index) => (
+            <li key={step.price}>
+              <Link href={stepHref(step)} className={cn("group flex h-full flex-col rounded-3xl border-[1.5px] border-brand-ink p-5 outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-3 focus-visible:ring-ring/30 md:p-6", index === 1 ? "mist" : "bg-white")}>
+                <span className={tileLabel}>{step.label}</span>
+                <span className="mt-2 font-serif text-[2rem] leading-none md:text-[2.6rem]">{rupees(step.price)}</span>
+                <span className="mt-3 inline-flex items-center gap-1 text-[13px] text-brand-ink/60">{step.count} {step.count === 1 ? "item" : "items"} <ArrowRight aria-hidden className="size-3.5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180" /></span>
+              </Link>
+            </li>
+          ))}
+          {setCategory && (
+            <li>
+              <Link href={shopHref({ category: setCategory.name })} className="group flex h-full flex-col rounded-3xl border-[1.5px] border-brand-ink bg-brand-yellow p-5 outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-3 focus-visible:ring-ring/30 md:p-6">
+                <span className={tileLabel}>Gift-ready</span>
+                <span className="mt-2 font-serif text-[2rem] leading-none md:text-[2.6rem]">Sets</span>
+                <span className="mt-3 inline-flex items-center gap-1 text-[13px]">{setCategory.count} {setCategory.count === 1 ? "set" : "sets"} <ArrowRight aria-hidden className="size-3.5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180" /></span>
+              </Link>
+            </li>
+          )}
+        </ul>
+      </section>
+    ),
+    ranges: ranges.length > 0 && (
+      <section className={cn("store-wrap mt-8 grid gap-4 md:mt-10", ranges.length > 1 && "lg:grid-cols-2")}>
+        {ranges.map((range) => (
+          <div key={range.key} className="rounded-[1.75rem] p-6 md:p-7" style={{ background: range.tone }}>
+            <h2 className="font-serif text-[1.75rem] leading-tight md:text-[2rem]">{name} {range.title}</h2>
+            <div className="mt-2 flex items-start justify-between gap-6">
+              <p className="text-sm leading-relaxed text-brand-ink/65">
+                {range.items.length} {range.items.length === 1 ? "essential" : "essentials"} for {range.names.slice(0, 7).join(", ").toLowerCase()}{range.names.length > 7 ? " and more" : ""}
+              </p>
+              <Link href={rangeHref(range.key)} className="group inline-flex shrink-0 items-center gap-1.5 text-sm font-extrabold">
+                Shop <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180" />
+              </Link>
+            </div>
+            <div className="mt-5 grid grid-cols-4 gap-3">
+              {range.items.filter((product) => product.image_url).slice(0, 4).map((product) => <PhotoTile key={product.code} product={product} className="rounded-xl p-1.5" />)}
+            </div>
+          </div>
+        ))}
+      </section>
+    ),
+    top: lead.items.length > 0 && (
+      <section id="top" className={cn(SECTION, "scroll-mt-32")}>
+        <SectionHead title={lead.title} href="/shop" label={`See all ${products.length}`} />
+        <ProductGrid products={lead.items} numbered className="mt-6 md:mt-8" />
+      </section>
+    ),
     services: (
-      <section className="store-wrap mt-4">
-        <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-brand-ink/8 ring-1 ring-brand-ink/8 lg:grid-cols-4">
-          {SERVICES.map((item) => {
+      <section className="mt-12 mb-0! border-t border-brand-ink/10 md:mt-16">
+        <ul className="store-wrap grid grid-cols-1 gap-6 py-8 sm:grid-cols-2 lg:grid-cols-4">
+          {services.map((item) => {
             const Icon = item.icon;
             return (
-              <li key={item.title} className="flex flex-col gap-3 bg-white p-4 sm:flex-row sm:items-center md:p-5">
+              <li key={item.title} className="flex items-start gap-3">
                 <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-yellow text-brand-ink"><Icon aria-hidden className="size-[18px]" /></span>
                 <span>
-                  <span className="block text-sm font-semibold tracking-tight">{item.title}</span>
-                  <span className="mt-0.5 block text-xs leading-relaxed text-brand-ink/55">{item.body}</span>
+                  <span className="block text-sm font-extrabold">{item.title}</span>
+                  <span className="mt-0.5 block text-[13px] leading-relaxed text-brand-ink/60">{item.body}</span>
                 </span>
               </li>
             );
@@ -161,52 +252,60 @@ export function HomeLanding({ products, categories, sales, home, collection }: {
     ),
     sale: (sales.length > 0 || onSale.length > 0) && (
       <section className={SECTION}>
-        <SectionHead title="On sale" href="/sale" label="All sales" />
-        {sales.length > 0 && (
-          <ul className={cn("mt-6 grid gap-3 md:mt-8 md:gap-4", sales.length > 1 && "sm:grid-cols-2")}>
-            {sales.slice(0, 4).map((sale) => (
-              <li key={sale.slug}>
-                <Link
-                  href={`/sale/${sale.slug}`}
-                  className="group relative flex h-full min-h-40 flex-col overflow-hidden rounded-3xl bg-brand-ink p-6 text-white outline-none transition-shadow duration-300 hover:shadow-xl hover:shadow-brand-ink/15 focus-visible:ring-3 focus-visible:ring-ring/25 md:p-8"
-                >
-                  <span aria-hidden className="absolute -end-10 -top-10 size-36 rounded-full bg-brand-yellow/90 transition-transform duration-700 ease-out group-hover:scale-110" />
-                  <p className="relative max-w-[78%] font-serif text-2xl leading-tight tracking-tight text-balance md:text-3xl">{sale.title}</p>
-                  {sale.blurb && <p className="relative mt-2 max-w-md text-sm leading-relaxed text-white/70">{sale.blurb}</p>}
-                  <p className="relative mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-6 text-sm">
-                    <span className="inline-flex items-center gap-1.5 font-medium">
-                      <span className="underline decoration-brand-yellow decoration-2 underline-offset-4">Open this sale</span>
-                      <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180" />
-                    </span>
-                    <span className="text-white/60">Ends {endsOn(sale)}</span>
-                  </p>
-                </Link>
+        {sales.length > 0 ? (
+          <ul className="grid gap-4">
+            {sales.slice(0, 3).map((sale) => (
+              <li key={sale.slug} className="flex flex-col gap-6 rounded-[1.75rem] bg-brand-ink p-7 text-white md:flex-row md:items-center md:justify-between md:p-10">
+                <div>
+                  <p className={cn(tileLabel, "text-brand-yellow")}>On now · ends {endsOn(sale)}</p>
+                  <p className="mt-3 font-serif text-3xl leading-tight text-balance md:text-[2.75rem]">{sale.title}</p>
+                  {sale.blurb && <p className="mt-3 max-w-xl leading-relaxed text-white/70">{sale.blurb}</p>}
+                </div>
+                <Link href={`/sale/${sale.slug}`} className={cn(buttonVariants({ variant: "brand", size: "lg" }), "w-fit shrink-0 font-bold")}>Shop this sale</Link>
               </li>
             ))}
           </ul>
+        ) : (
+          <SectionHead title="On sale" href="/sale" label="All sales" />
         )}
         {onSale.length > 0 && <ProductGrid products={onSale} className="mt-6 md:mt-8" />}
       </section>
     ),
-    departments: categories.length > 0 && (
-      <section className={SECTION}>
-        <SectionHead title="Departments" href="/categories" label="All departments" />
-        <div className="mt-6 grid grid-cols-2 gap-3 md:mt-8 md:gap-4 lg:grid-cols-4">
-          {categories.map((category) => {
-            const photo = photoFor(category);
-            return (
-              <Link key={category.name} href={shopHref({ category: category.name })} className="group relative isolate flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-[1.5rem] bg-brand-ink/5 p-4 text-white outline-none focus-visible:ring-3 focus-visible:ring-ring/30 sm:p-5 lg:aspect-[3/4]">
-                {photo && <img src={photo} alt="" loading="lazy" className="absolute inset-0 -z-10 size-full object-cover transition duration-700 ease-out group-hover:scale-105" />}
-                <span className="absolute inset-0 -z-10 bg-gradient-to-t from-brand-ink/80 via-brand-ink/10 to-transparent" />
-                <span className="absolute top-3 right-3 grid size-9 place-items-center rounded-full bg-white/15 backdrop-blur-sm transition group-hover:bg-brand-yellow group-hover:text-brand-ink">
-                  <ArrowUpRight aria-hidden className="size-4" />
-                </span>
-                <span className="font-serif text-xl leading-tight tracking-tight sm:text-2xl">{category.name}</span>
-                <span className="mt-1 text-[13px] text-white/75">{category.count} products</span>
-              </Link>
-            );
-          })}
+    departments: needs.length > 0 && (
+      <section className="mist mt-12 py-12 md:mt-16 md:py-16">
+        <div className="store-wrap">
+          <SectionHead title="Shop by need" />
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 md:mt-8 lg:grid-cols-6">
+            {needs.map((category) => {
+              const set = isSetCategory(category.name);
+              const photo = products.find((product) => product.category === category.name && product.image_url)?.image_url;
+              const range = RANGES.find((item) => item.key === rangeOf(category.name));
+              return (
+                <Link
+                  key={category.name}
+                  href={shopHref({ category: category.name })}
+                  className={cn("flex flex-col rounded-2xl p-3.5 outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-3 focus-visible:ring-ring/30", set && "bg-brand-yellow")}
+                  style={set ? undefined : { background: toneOf(category.name) }}
+                >
+                  <span className="block size-13 overflow-hidden rounded-lg bg-white p-1">
+                    {photo && <img src={photo} alt="" loading="lazy" className="size-full object-cover" />}
+                  </span>
+                  <span className="mt-3 flex items-start justify-between gap-2">
+                    <span className="text-sm leading-snug font-extrabold">{category.name}</span>
+                    <span className="pt-0.5 text-xs text-brand-ink/55 tabular-nums">{category.count}</span>
+                  </span>
+                  <span className="mt-2 pt-1 text-[10px] font-bold tracking-[0.12em] text-brand-ink/55 uppercase">{set ? "Ready-made sets" : `${name} ${range?.title ?? ""}`}</span>
+                </Link>
+              );
+            })}
+          </div>
         </div>
+      </section>
+    ),
+    sets: setCategory && sets.length > 0 && (
+      <section className={SECTION}>
+        <SectionHead title={setCategory.name} href={shopHref({ category: setCategory.name })} label="All sets" />
+        <ProductGrid products={sets.slice(0, 5)} className="mt-6 md:mt-8" />
       </section>
     ),
     window: featured && (
@@ -253,7 +352,7 @@ export function HomeLanding({ products, categories, sales, home, collection }: {
     collection: collection && collection.products.length > 0 && (
       <section className={SECTION}>
         <SectionHead title={collection.title} href={`/collections/${collection.slug}`} label="See all" />
-        <ProductGrid products={collection.products.slice(0, 8)} className="mt-6 md:mt-8" />
+        <ProductGrid products={collection.products.slice(0, 10)} className="mt-6 md:mt-8" />
       </section>
     ),
     by_department: categories.map((category) => {
@@ -263,7 +362,7 @@ export function HomeLanding({ products, categories, sales, home, collection }: {
       return (
         <section key={category.name} className={SECTION}>
           <SectionHead title={category.name} href={shopHref({ category: category.name })} label="See all" />
-          <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-10 md:mt-8 md:grid-cols-3 lg:grid-cols-4 min-[2200px]:grid-cols-6">
+          <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-4 md:mt-8 md:grid-cols-4 lg:grid-cols-5 min-[2200px]:grid-cols-7">
             {/* The department's own tile leads the row, so a department with two products still fills it. */}
             <Link href={shopHref({ category: category.name })} className="group relative isolate col-span-2 flex min-h-36 flex-col justify-end overflow-hidden rounded-[1.25rem] bg-brand-ink p-5 text-white outline-none focus-visible:ring-3 focus-visible:ring-ring/30 md:col-span-1 md:min-h-0">
               {photo && <img src={photo} alt="" loading="lazy" className="absolute inset-0 -z-10 size-full object-cover transition duration-700 ease-out group-hover:scale-105" />}
@@ -339,7 +438,8 @@ export function HomeLanding({ products, categories, sales, home, collection }: {
   };
 
   return (
-    <div className="pb-16 md:pb-24">
+    // The last section keeps clear of the footer, except the strip of promises, which sits right on it.
+    <div className="[&>section:last-child]:mb-14">
       {hero}
       {home.sections.filter((section) => section.on).map((section) => {
         const own = home.blocks.find((block) => blockKey(block.id) === section.key);

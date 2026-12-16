@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -43,8 +43,7 @@ function hrefFor(values: ShopFilterValues): string {
 const legend = "mb-3 text-[11px] font-medium tracking-[0.16em] text-brand-ink/50 uppercase";
 
 /**
- * The shop's search, departments, price, stock and sort.
- * A side column on a wide screen; on a phone a "Filters" button that opens the same form in a panel.
+ * The shop's search, categories, price, stock and sort, behind one "Sort and filter" button that opens them in a panel.
  */
 export function ShopFilters({ categories, values }: { categories: StoreCategory[]; values: ShopFilterValues }) {
   const router = useRouter();
@@ -66,15 +65,9 @@ export function ShopFilters({ categories, values }: { categories: StoreCategory[
     router.push(hrefFor({ q, categories: picked, sort, min, max, inStock }));
   };
 
-  // What is switched on right now, each with the address that switches it off.
-  const chips = [
-    values.q && { label: `“${values.q}”`, href: hrefFor({ ...values, q: "" }) },
-    ...values.categories.map((name) => ({ label: name, href: hrefFor({ ...values, categories: values.categories.filter((item) => item !== name) }) })),
-    (values.min || values.max) && { label: values.min && values.max ? `Rs ${values.min} to ${values.max}` : values.min ? `From Rs ${values.min}` : `Up to Rs ${values.max}`, href: hrefFor({ ...values, min: "", max: "" }) },
-    values.inStock && { label: "In stock only", href: hrefFor({ ...values, inStock: false }) },
-  ].filter((chip): chip is { label: string; href: string } => Boolean(chip));
+  const active = [values.q, ...values.categories, values.min || values.max, values.inStock, values.sort !== "name"].filter(Boolean).length;
 
-  const form = (place: "side" | "sheet") => (
+  const form = (place: "sheet") => (
     <form onSubmit={apply} className="grid gap-7">
       <div className="grid gap-2">
         <Label htmlFor={`shop-q-${place}`} className="sr-only">Search</Label>
@@ -85,7 +78,7 @@ export function ShopFilters({ categories, values }: { categories: StoreCategory[
       </div>
 
       <fieldset>
-        <legend className={legend}>Department</legend>
+        <legend className={legend}>Category</legend>
         <div className="grid gap-0.5">
           {categories.map((category) => {
             const id = `dept-${place}-${category.name.replaceAll(" ", "-")}`;
@@ -142,38 +135,21 @@ export function ShopFilters({ categories, values }: { categories: StoreCategory[
 
   return (
     <>
-      {/* Phone and tablet: one button, plus what is switched on. */}
-      <div className="flex items-center gap-2 lg:hidden">
-        <Button type="button" variant="outline" onClick={() => setOpen(true)}>
-          <SlidersHorizontal aria-hidden />
-          Filters
-          {chips.length > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-brand-ink px-1 text-[11px] leading-none font-semibold text-white tabular-nums">{chips.length}</span>}
-        </Button>
-      </div>
-      {chips.length > 0 && (
-        <ul className="mt-3 flex flex-wrap gap-2 lg:hidden">
-          {chips.map((chip) => (
-            <li key={chip.href + chip.label}>
-              <Link href={chip.href} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-brand-ink/6 pr-2 pl-3 text-[13px] transition-colors hover:bg-brand-ink/10">
-                {chip.label}
-                <X aria-hidden className="size-3.5 text-brand-ink/50" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      <Button type="button" variant="outline" className="h-10 border-[1.5px] border-brand-ink font-bold" onClick={() => setOpen(true)}>
+        <SlidersHorizontal aria-hidden />
+        Sort and filter
+        {active > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-brand-ink px-1 text-[11px] leading-none font-bold text-white tabular-nums">{active}</span>}
+      </Button>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="left" className="gap-0 p-0">
+        <SheetContent side="right" className="gap-0 p-0">
           <SheetHeader className="border-b border-brand-ink/8 px-5 py-4">
-            <SheetTitle className="font-serif text-xl tracking-tight">Filters</SheetTitle>
+            <SheetTitle className="font-serif text-xl">Sort and filter</SheetTitle>
             <SheetDescription className="sr-only">Narrow the range</SheetDescription>
           </SheetHeader>
           <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5">{form("sheet")}</div>
         </SheetContent>
       </Sheet>
 
-      {/* Wide screens: the form stays beside the products. */}
-      <aside className="panel hidden p-5 lg:block">{form("side")}</aside>
     </>
   );
 }

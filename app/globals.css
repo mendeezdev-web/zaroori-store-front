@@ -7,7 +7,7 @@
 
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  /* shortcut: Unbounded stands in for licensed Monument Extended, point --font-serif at a local face when the files are in store/fonts */
+  /* The heavy heading face. Named "serif" only because that is the utility the pages already use. */
   --font-serif: var(--font-display), ui-sans-serif, system-ui, sans-serif;
   --shadow-lift: 0 2px 4px rgb(4 4 4 / 0.04), 0 12px 24px -8px rgb(4 4 4 / 0.14);
   --shadow-soft: 0 1px 2px rgb(4 4 4 / 0.04), 0 4px 12px -4px rgb(4 4 4 / 0.08);
@@ -43,9 +43,9 @@
 
 /* Not inline: these stay CSS variables so a store can change its colours from the dashboard (Online Store, Theme). */
 @theme {
-  --color-brand-yellow: #e5f33c;
-  --color-brand-ink: #040404;
-  --color-brand-paper: #f9f9f9;
+  --color-brand-yellow: #ffd33f;
+  --color-brand-ink: #17161b;
+  --color-brand-paper: #ffffff;
 }
 
 /* Every shared colour is worked out from the three brand colours, so a store that changes them
@@ -72,6 +72,8 @@
   --input: color-mix(in oklab, var(--color-brand-ink) 16%, transparent);
   --ring: var(--color-brand-ink);
   --radius: 0.75rem;
+  /* The pale band behind every other section, and behind quiet tiles. */
+  --color-brand-mist: color-mix(in oklab, var(--color-brand-ink) 4.5%, #fbfcf6);
 }
 
 @layer base {
@@ -99,6 +101,15 @@
   .eyebrow {
     @apply text-[11px] font-medium tracking-[0.16em] text-brand-ink/50 uppercase;
   }
+  /* Headings and prices are set heavy and tight. A weight utility on the element still wins. */
+  .font-serif {
+    font-weight: 800;
+    letter-spacing: -0.025em;
+  }
+  /* The pale band a section sits on. */
+  .mist {
+    background: var(--color-brand-mist);
+  }
   /* White panel on the paper background. */
   .panel {
     @apply rounded-3xl bg-card ring-1 ring-brand-ink/8;
@@ -121,7 +132,7 @@
 .store-wrap {
   margin-inline: auto;
   width: 100%;
-  max-width: 1120px;
+  max-width: 1200px;
   padding-inline: 1.25rem;
 }
 

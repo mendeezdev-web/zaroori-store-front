@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
@@ -24,6 +25,10 @@ export type StoreProduct = {
   sale_slugs: string[];
   stock_qty: number;
   image_url: string | null;
+  /** Added to the catalog in the last 30 days. */
+  is_new: boolean;
+  /** Place among the store's ten best sellers of the last 30 days, 1 first. Null outside the ten, or when too little has sold to rank. */
+  rank: number | null;
 };
 
 export type StoreSale = {
@@ -44,6 +49,8 @@ type Row = {
   sell_price: number | string;
   stock_qty: number | string;
   image_path: string | null;
+  id?: string;
+  created_at?: string | null;
 };
 
 export async function currentStoreId(): Promise<string | null> {
@@ -60,7 +67,7 @@ async function activeRows(): Promise<Row[]> {
   const admin = createAdminClient();
   const storeId = await currentStoreId();
   // Before the stores migration, the site still shows the whole catalog.
-  let query = admin.from("skus").select("code, name, category, sell_price, stock_qty, image_path").neq("status", "killed").order("name").limit(CAP);
+  let query = admin.from("skus").select("id, code, name, category, sell_price, stock_qty, image_path, created_at").neq("status", "killed").order("name").limit(CAP);
   if (storeId) {
     const { data: listings, error: listingError } = await admin.from("store_listings").select("sku_id").eq("store_id", storeId);
     if (listingError) {
@@ -68,14 +75,14 @@ async function activeRows(): Promise<Row[]> {
     } else {
       const ids = (listings ?? []).map((row) => row.sku_id as string);
       if (ids.length === 0) return [];
-      query = admin.from("skus").select("code, name, category, sell_price, stock_qty, image_path").in("id", ids).neq("status", "killed").order("name").limit(CAP);
+      query = admin.from("skus").select("id, code, name, category, sell_price, stock_qty, image_path, created_at").in("id", ids).neq("status", "killed").order("name").limit(CAP);
     }
   }
   let { data, error } = await query;
   if (error && /stock_qty|listed/.test(error.message)) {
     const plain = await admin
       .from("skus")
-      .select("code, name, category, sell_price, image_path")
+      .select("id, code, name, category, sell_price, image_path, created_at")
       .neq("status", "killed")
       .order("name")
       .limit(CAP);
@@ -157,7 +164,40 @@ async function liveOffers(): Promise<Map<string, Offer>> {
   }
 }
 
-function toProduct(row: Row, offer?: Offer): StoreProduct {
+const NEW_FOR_DAYS = 30;
+const RANKED = 10;
+/** Fewer best sellers than this is not a list worth numbering. */
+const RANK_FLOOR = 5;
+
+/** Units sold per product over the last 30 days, as places 1 to 10. Empty when too few products have sold. */
+async function sellerRanks(): Promise<Map<string, number>> {
+  const ranks = new Map<string, number>();
+  try {
+    const storeId = await currentStoreId();
+    if (!storeId) return ranks;
+    const since = new Date(Date.now() - NEW_FOR_DAYS * 86_400_000).toISOString();
+    const { data, error } = await createAdminClient()
+      .from("order_items")
+      .select("sku_id, qty, orders!inner(store_id, status, created_at)")
+      .eq("orders.store_id", storeId)
+      .neq("orders.status", "cancelled")
+      .gte("orders.created_at", since)
+      .limit(5000);
+    if (error || !data) return ranks;
+    const sold = new Map<string, number>();
+    for (const item of data) {
+      if (!item.sku_id) continue;
+      sold.set(item.sku_id as string, (sold.get(item.sku_id as string) ?? 0) + Number(item.qty));
+    }
+    if (sold.size < RANK_FLOOR) return ranks;
+    [...sold.entries()].sort((a, b) => b[1] - a[1]).slice(0, RANKED).forEach(([id], index) => ranks.set(id, index + 1));
+  } catch {
+    // No orders table yet, or no orders: nothing is ranked.
+  }
+  return ranks;
+}
+
+function toProduct(row: Row, offer?: Offer, rank: number | null = null): StoreProduct {
   const shelf = Number(row.sell_price);
   const onSale = offer != null && offer.price > 0 && offer.price < shelf;
   return {
@@ -170,20 +210,23 @@ function toProduct(row: Row, offer?: Offer): StoreProduct {
     sale_slugs: offer?.slugs ?? [],
     stock_qty: Number(row.stock_qty),
     image_url: row.image_path,
+    is_new: row.created_at != null && Date.now() - new Date(row.created_at).getTime() < NEW_FOR_DAYS * 86_400_000,
+    rank,
   };
 }
 
-async function loadProducts(): Promise<StoreProduct[]> {
-  const [rows, offers] = await Promise.all([activeRows(), liveOffers()]);
-  return rows.map((row) => toProduct(row, offers.get(row.code)));
-}
+// One read of the shelf per page: the header, the page and its sections all ask for it.
+const loadProducts = cache(async (): Promise<StoreProduct[]> => {
+  const [rows, offers, ranks] = await Promise.all([activeRows(), liveOffers(), sellerRanks()]);
+  return rows.map((row) => toProduct(row, offers.get(row.code), (row.id && ranks.get(row.id)) || null));
+});
 
 export async function listStoreProducts(opts: { category?: string; q?: string; limit?: number; sort?: string; min?: number; max?: number; inStock?: boolean } = {}): Promise<StoreProduct[]> {
   const q = opts.q?.trim().toLowerCase() ?? "";
   const categories = (opts.category ?? "").split(",").map((name) => name.trim()).filter(Boolean);
   const limit = Math.min(Math.max(opts.limit ?? CAP, 1), CAP);
   const rows = await loadProducts();
-  const list = rows
+  const list = [...rows]
     .filter((p) => categories.length === 0 || categories.includes(p.category))
     .filter((p) => !q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q))
     .filter((p) => opts.min == null || p.sell_price >= opts.min)
@@ -228,6 +271,25 @@ export async function storefront(): Promise<{ name: string; announcement: string
     // The stores table is created by 20261209001600. The old banner still works.
   }
   return { name: "Zaroori", announcement: BANNER };
+}
+
+export type DeliveryTerms = { fee: number; freeOver: number | null };
+
+/** The store's delivery charge outside its named cities, and the order value from which delivery is free. Null when no charge is set. */
+export async function deliveryTerms(): Promise<DeliveryTerms | null> {
+  try {
+    const storeId = await currentStoreId();
+    if (!storeId) return null;
+    const { data, error } = await createAdminClient().from("shipping_rates").select("*").eq("store_id", storeId).is("city", null);
+    if (error || !data?.length) return null;
+    const rows = data.map((row) => ({ fee: Number(row.fee), freeOver: row.free_over == null ? null : Number(row.free_over), from: Number(row.min_subtotal ?? 0) })).sort((a, b) => a.from - b.from);
+    const base = rows[0];
+    // Free from the base charge's own limit, or from the first higher band that costs nothing.
+    const limits = [base.freeOver, ...rows.filter((row) => row.from > 0 && row.fee === 0).map((row) => row.from)].filter((limit): limit is number => limit != null && limit > 0);
+    return { fee: base.fee, freeOver: base.fee === 0 ? 0 : limits.length ? Math.min(...limits) : null };
+  } catch {
+    return null;
+  }
 }
 
 export async function getStoreProduct(code: string): Promise<StoreProduct | null> {

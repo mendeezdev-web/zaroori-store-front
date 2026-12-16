@@ -12,8 +12,18 @@ export function readPixels(value: unknown): Pixels {
   return { meta: pick("meta", /^\d{5,20}$/), ga4: pick("ga4", /^G-[A-Z0-9]{4,15}$/), tiktok: pick("tiktok", /^[A-Z0-9]{10,30}$/) };
 }
 
-export const HOME_SECTIONS = ["services", "sale", "departments", "window", "promos", "collection", "by_department", "all_products", "text", "steps", "cta", "notes"] as const;
+// In the order a new store shows them. The first six and "services" are on to begin with.
+export const HOME_SECTIONS = ["prices", "ranges", "top", "sale", "departments", "sets", "collection", "text", "services", "window", "promos", "by_department", "all_products", "steps", "cta", "notes"] as const;
 export type HomeSection = (typeof HOME_SECTIONS)[number];
+const HOME_ON: readonly HomeSection[] = ["prices", "ranges", "top", "sale", "departments", "sets", "services"];
+
+// The home page every store had before the yellow redesign. A store still holding exactly this never chose it, so it gets the new one.
+const OLD_SECTIONS = ["services", "sale", "departments", "window", "promos", "collection", "by_department", "all_products", "text", "steps", "cta", "notes"];
+const OLD_TEXT: Record<string, string> = { eyebrow: "Marketplace", title: "Find it. Order it." };
+
+function isOldDefault(saved: { key?: unknown; on?: unknown }[]): boolean {
+  return saved.length === OLD_SECTIONS.length && saved.every((item, index) => item?.key === OLD_SECTIONS[index] && (item.on !== false) === (item.key !== "collection" && item.key !== "text"));
+}
 
 export type HomeConfig = {
   eyebrow: string;
@@ -29,9 +39,10 @@ export type HomeConfig = {
 };
 
 export const HOME_DEFAULT: HomeConfig = {
-  eyebrow: "Marketplace",
-  title: "Find it. Order it.",
-  sections: HOME_SECTIONS.map((key) => ({ key, on: key !== "collection" && key !== "text" })),
+  // Left empty, the line above the headline says "Nothing over Rs …" from the dearest product on the shelf.
+  eyebrow: "",
+  title: "Chhoti cheezain, zaroori kaam.",
+  sections: HOME_SECTIONS.map((key) => ({ key, on: HOME_ON.includes(key) })),
   blocks: [],
   collection: "",
   textTitle: "",
@@ -43,8 +54,9 @@ export const HOME_DEFAULT: HomeConfig = {
 
 export function readHome(value: unknown): HomeConfig {
   const raw = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
-  const text = (key: "eyebrow" | "title" | "ctaTitle" | "ctaLabel") => (typeof raw[key] === "string" && (raw[key] as string).trim() ? (raw[key] as string) : HOME_DEFAULT[key]);
-  const saved = Array.isArray(raw.sections) ? (raw.sections as { key?: unknown; on?: unknown }[]) : [];
+  const text = (key: "eyebrow" | "title" | "ctaTitle" | "ctaLabel") => (typeof raw[key] === "string" && (raw[key] as string).trim() && (raw[key] as string).trim() !== OLD_TEXT[key] ? (raw[key] as string) : HOME_DEFAULT[key]);
+  const list = Array.isArray(raw.sections) ? (raw.sections as { key?: unknown; on?: unknown }[]) : [];
+  const saved = isOldDefault(list) ? [] : list;
   const blocks = readBlocks(raw.blocks).map((block) => ({ ...block, href: safeHref(block.href.trim()) ? block.href.trim() : "" }));
   const seen = new Set<string>();
   const sections: HomeConfig["sections"] = [];

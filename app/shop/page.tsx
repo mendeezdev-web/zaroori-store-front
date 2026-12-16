@@ -1,10 +1,15 @@
 import Link from "next/link";
 import { SearchX } from "lucide-react";
 
+import { FreeDeliveryBar } from "@/components/store/free-delivery-bar";
 import { ProductGrid } from "@/components/store/product-card";
 import { buttonVariants } from "@/components/ui/button";
 import { ShopFilters } from "@/components/store/shop-filters";
-import { listStoreCategories, listStoreProducts } from "@/lib/server/store-catalog";
+import { deliveryTerms, listStoreCategories, listStoreProducts, storefront, type StoreProduct } from "@/lib/server/store-catalog";
+import { rupees as money } from "@/lib/store/money";
+import { shopHref } from "@/lib/store/nav";
+import { categoryOrder, isSetCategory, priceSteps, rangeHref, rangeOf, RANGES, stepHref, type RangeKey } from "@/lib/store/ranges";
+import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Shop · Zaroori" };
 
@@ -20,7 +25,31 @@ function rupees(value: string): number | undefined {
   return Number.isFinite(amount) && amount >= 0 ? amount : undefined;
 }
 
-export default async function ShopPage({ searchParams }: { searchParams: Promise<{ category?: string | string[]; q?: string | string[]; sort?: string | string[]; min?: string | string[]; max?: string | string[]; stock?: string | string[] }> }) {
+function Chip({ href, on, children }: { href: string; on: boolean; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      aria-current={on ? "true" : undefined}
+      className={cn("inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-[13px] font-bold whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/25", on ? "border-brand-ink bg-brand-ink text-white" : "border-brand-ink/12 bg-white hover:border-brand-ink")}
+    >
+      {children}
+    </Link>
+  );
+}
+
+/** One category's heading with its count, then its products. */
+function CategoryBlock({ name, products }: { name: string; products: StoreProduct[] }) {
+  return (
+    <section className="mt-8">
+      <h3 className="flex items-baseline gap-1.5 font-serif text-xl">
+        {name} <span className="font-sans text-xs font-normal tracking-normal text-brand-ink/55 tabular-nums">{products.length}</span>
+      </h3>
+      <ProductGrid products={products} className="mt-4" />
+    </section>
+  );
+}
+
+export default async function ShopPage({ searchParams }: { searchParams: Promise<Record<"category" | "q" | "sort" | "min" | "max" | "stock" | "range" | "best", string | string[] | undefined>> }) {
   const params = await searchParams;
   const q = one(params.q);
   const category = one(params.category);
@@ -31,53 +60,99 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   const min = rupees(minText);
   const max = rupees(maxText);
   const inStock = one(params.stock) === "1";
+  const best = one(params.best) === "1";
+  const range = RANGES.find((item) => item.key === (one(params.range) as RangeKey)) ?? null;
   const picked = category.split(",").map((name) => name.trim()).filter(Boolean);
 
-  let products: Awaited<ReturnType<typeof listStoreProducts>> = [];
+  let found: StoreProduct[] = [];
+  let everything: StoreProduct[] = [];
   let categories: Awaited<ReturnType<typeof listStoreCategories>> = [];
   try {
-    [products, categories] = await Promise.all([
+    [found, everything, categories] = await Promise.all([
       listStoreProducts({ category: category || undefined, q: q || undefined, sort, min, max, inStock }),
+      listStoreProducts(),
       listStoreCategories(),
     ]);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Could not load the shop";
     return <p className="mx-auto max-w-xl px-5 py-20 text-sm">{message}. Run the store migration, then npm run seed:market.</p>;
   }
+  const [delivery, shop] = await Promise.all([deliveryTerms(), storefront()]);
 
-  const title = q ? `“${q}”` : picked.length === 1 ? picked[0] : "The range";
+  const products = found
+    .filter((product) => !range || (rangeOf(product.category) === range.key && !isSetCategory(product.category)))
+    .filter((product) => !best || product.rank != null);
+  if (best) products.sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
+
+  const plain = everything.filter((product) => !isSetCategory(product.category));
+  const steps = priceSteps(plain.map((product) => product.sell_price));
+  const step = steps.find((item) => max === item.max && (min ?? 1) === item.min) ?? null;
+  const hasBest = everything.some((product) => product.rank != null);
+  const listed = categories.filter((item) => item.count > 0).sort((a, b) => Number(isSetCategory(a.name)) - Number(isSetCategory(b.name)) || categoryOrder(a.name, b.name));
+  // The whole shelf, or one range of it, is laid out under its categories. Anything narrower is one plain grid.
+  const grouped = !q && !category && min == null && max == null && !best && !inStock && sort === "name";
+  const all = grouped && !range;
+
+  const rangeTitle = (key: RangeKey) => `${shop.name} ${RANGES.find((item) => item.key === key)?.title ?? ""}`;
+  const title = q ? `“${q}”` : picked.length === 1 ? picked[0] : best ? "Best sellers" : step ? money(step.price) : range ? rangeTitle(range.key) : "Shop all";
+  const prices = steps.map((item) => money(item.price));
+  const facts = [
+    `${products.length} ${products.length === 1 ? "essential" : "essentials"}`,
+    all && new Set(plain.map((product) => product.sell_price)).size <= 3 && prices.length > 1 ? `${prices.slice(0, -1).join(", ")} or ${prices.at(-1)}` : "",
+    delivery?.freeOver ? `Free delivery from ${money(delivery.freeOver)}` : "",
+  ].filter(Boolean);
+
+  const groups = (range ? [range] : RANGES)
+    .map((item) => ({
+      key: item.key as string,
+      title: rangeTitle(item.key),
+      items: products.filter((product) => rangeOf(product.category) === item.key && !isSetCategory(product.category)),
+    }))
+    .concat(range ? [] : listed.filter((item) => isSetCategory(item.name)).map((item) => ({ key: item.name, title: item.name, items: products.filter((product) => product.category === item.name) })))
+    .filter((group) => group.items.length > 0);
 
   return (
-    <div className="store-wrap py-8 md:py-14">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-brand-ink/10 pb-6 md:pb-8">
-        <div className="min-w-0">
-          <p className="eyebrow">Shop</p>
-          <h1 className="mt-2 font-serif text-4xl leading-[1.05] tracking-tight break-words md:text-6xl">{title}</h1>
-        </div>
-        <p className="pb-1 text-sm text-brand-ink/55 tabular-nums">{products.length} {products.length === 1 ? "piece" : "pieces"}</p>
-      </div>
+    <div className="store-wrap py-8 md:py-12">
+      <h1 className="font-serif text-[2.5rem] leading-[1.05] break-words md:text-[3.25rem]">{title}</h1>
+      <p className="mt-2 text-brand-ink/60">{facts.join(" · ")}</p>
 
-      <div className="mt-6 grid items-start gap-x-10 gap-y-6 md:mt-8 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <div className="lg:sticky lg:top-28">
+      {delivery?.freeOver ? <FreeDeliveryBar freeOver={delivery.freeOver} /> : null}
+
+      <nav aria-label="Narrow the shop" className="mt-6 flex flex-wrap items-center gap-2">
+        <Chip href="/shop" on={all}>All {everything.length}</Chip>
+        {steps.map((item) => <Chip key={item.price} href={stepHref(item)} on={step?.price === item.price}>{money(item.price)}</Chip>)}
+        {hasBest && <Chip href="/shop?best=1" on={best}>Best sellers</Chip>}
+        {RANGES.filter((item) => plain.some((product) => rangeOf(product.category) === item.key)).map((item) => <Chip key={item.key} href={rangeHref(item.key)} on={range?.key === item.key && grouped}>{rangeTitle(item.key)}</Chip>)}
+        {listed.map((item) => <Chip key={item.name} href={shopHref({ category: item.name })} on={picked.length === 1 && picked[0] === item.name}>{item.name}</Chip>)}
         <ShopFilters
           key={`${q}|${category}|${sort}|${minText}|${maxText}|${inStock}`}
           categories={categories}
           values={{ q, categories: picked, sort, min: minText, max: maxText, inStock }}
         />
+      </nav>
+
+      {products.length === 0 ? (
+        <div className="panel mt-10 grid place-items-center px-6 py-16 text-center">
+          <span className="grid size-14 place-items-center rounded-full bg-brand-ink/5"><SearchX aria-hidden className="size-6 text-brand-ink/50" /></span>
+          <p className="mt-4 font-serif text-2xl">Nothing matches.</p>
+          <p className="mt-2 max-w-xs text-sm text-brand-ink/60">Try another word, or take a filter off.</p>
+          <Link href="/shop" className={`${buttonVariants({ variant: "outline" })} mt-6`}>Show everything</Link>
         </div>
-        <div>
-          {products.length === 0 ? (
-            <div className="panel grid place-items-center px-6 py-16 text-center">
-              <span className="grid size-14 place-items-center rounded-full bg-brand-ink/5"><SearchX aria-hidden className="size-6 text-brand-ink/50" /></span>
-              <p className="mt-4 font-serif text-2xl tracking-tight">Nothing matches.</p>
-              <p className="mt-2 max-w-xs text-sm text-brand-ink/60">Try another word, or take a filter off.</p>
-              <Link href="/shop" className={`${buttonVariants({ variant: "outline" })} mt-6`}>Clear the filters</Link>
-            </div>
-          ) : (
-            <ProductGrid products={products} className="lg:grid-cols-3 min-[1600px]:grid-cols-4 min-[2200px]:grid-cols-5" />
-          )}
-        </div>
-      </div>
+      ) : grouped ? (
+        groups.map((group) => {
+          const names = [...new Set(group.items.map((product) => product.category))].sort(categoryOrder);
+          return (
+            <section key={group.key} className="mt-12 first-of-type:mt-10">
+              <h2 className="flex items-baseline gap-3 border-b-[1.5px] border-brand-ink pb-3 font-serif text-[1.75rem] leading-tight md:text-[2.25rem]">
+                {group.title} <span className="font-sans text-sm font-normal tracking-normal text-brand-ink/55">{group.items.length} {group.items.length === 1 ? "item" : "items"}</span>
+              </h2>
+              {names.map((name) => <CategoryBlock key={name} name={name} products={group.items.filter((product) => product.category === name)} />)}
+            </section>
+          );
+        })
+      ) : (
+        <ProductGrid products={products} numbered={best} className="mt-10" />
+      )}
     </div>
   );
 }

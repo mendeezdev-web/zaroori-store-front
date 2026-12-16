@@ -24,7 +24,7 @@ export function SaleBadge({ product, className }: { product: Pick<StoreProduct, 
   if (product.compare_at == null) return null;
   const off = percentOff(product);
   return (
-    <span className={cn("rounded-full bg-brand-yellow px-2.5 py-1 text-[11px] leading-none font-semibold tracking-wide text-brand-ink uppercase", className)}>
+    <span className={cn("rounded-full bg-destructive px-2.5 py-1 text-[11px] leading-none font-extrabold text-white", className)}>
       {off ? `−${off}%` : "Sale"}
     </span>
   );
@@ -65,41 +65,60 @@ export function ProductThumb({ product, className }: { product: Pick<StoreProduc
 /** Only worth saying when it is about to run out: a shelf count on every card is noise. */
 const LOW_STOCK = 5;
 
-export function ProductCard({ product, className }: { product: StoreProduct; className?: string }) {
+const pill = "rounded-full px-2 py-1 text-[10px] leading-none font-extrabold whitespace-nowrap";
+
+/** The small labels on a product photo: its place in the top ten or "Best seller", a sale, and "New". */
+export function ProductBadges({ product, numbered = false }: { product: StoreProduct; numbered?: boolean }) {
+  const off = percentOff(product);
+  return (
+    <>
+      <span className="absolute top-2 left-2 z-10 flex flex-col items-start gap-1">
+        {product.rank != null && <span className={cn(pill, "bg-brand-ink text-brand-yellow")}>{numbered ? `#${product.rank}` : "Best seller"}</span>}
+        {product.compare_at != null && <span className={cn(pill, "bg-destructive text-white")}>{off ? `−${off}%` : "Sale"}</span>}
+      </span>
+      {product.is_new && <span className={cn(pill, "absolute top-2 right-2 z-10 bg-brand-yellow text-brand-ink")}>New</span>}
+    </>
+  );
+}
+
+/** A product as the shop lists it: the photo in a white frame, its category and name, then the price beside an Add button. */
+export function ProductCard({ product, className, numbered = false }: { product: StoreProduct; className?: string; numbered?: boolean }) {
   const soldOut = product.stock_qty < 1;
   const low = !soldOut && product.stock_qty <= LOW_STOCK;
   return (
-    <article className={cn("group relative", className)}>
-      <Link href={`/shop/${encodeURIComponent(product.code)}`} className="block rounded-[1.25rem] outline-none focus-visible:ring-3 focus-visible:ring-ring/25">
-        <ProductMedia
-          product={product}
-          className="aspect-[4/5] rounded-[1.25rem] ring-1 ring-brand-ink/5"
-          imageClassName={cn("transition duration-700 ease-out group-hover:scale-[1.04]", soldOut && "opacity-60 grayscale-[0.4]")}
-        />
-        <div className="mt-3 px-0.5">
-          <p className="text-[11px] font-medium tracking-[0.14em] text-brand-ink/45 uppercase">{product.category}</p>
-          <h3 className="mt-1 line-clamp-2 text-[15px] leading-snug font-medium tracking-tight group-hover:underline group-hover:decoration-brand-ink/30 group-hover:underline-offset-4">{product.name}</h3>
-          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <Price amount={product.sell_price} compare={product.compare_at} className="text-sm font-medium tabular-nums" />
-            {soldOut ? (
-              <span className="text-xs text-brand-ink/50">Out of stock</span>
-            ) : low ? (
-              <span className="text-xs font-medium text-[#a1560b]">{`Only ${product.stock_qty} left`}</span>
-            ) : null}
-          </div>
+    <article className={cn("group flex min-w-0 flex-col", className)}>
+      <Link href={`/shop/${encodeURIComponent(product.code)}`} className="block rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/25">
+        <div className="relative aspect-square overflow-hidden rounded-2xl border border-brand-ink/10 bg-white p-2.5 transition-colors group-hover:border-brand-ink/35">
+          <ProductBadges product={product} numbered={numbered} />
+          {product.image_url ? (
+            // Signed store photo. next/image would need a remote pattern for every Supabase host.
+            <img src={product.image_url} alt="" loading="lazy" className={cn("size-full object-cover", soldOut && "opacity-60 grayscale-[0.4]")} />
+          ) : (
+            <span className={cn("grid size-full place-items-center font-serif text-5xl text-brand-ink/25", CATEGORY_TONE[product.category] ?? CATEGORY_TONE.Home)}>{product.name.slice(0, 1)}</span>
+          )}
         </div>
+        <p className="mt-3 text-xs text-brand-ink/55">{product.category}</p>
+        <h3 className="mt-1 line-clamp-2 text-sm leading-snug font-bold group-hover:underline group-hover:decoration-brand-yellow group-hover:decoration-2 group-hover:underline-offset-4">{product.name}</h3>
+        {low && <p className="mt-1 text-xs font-bold text-[#a1560b]">{`Only ${product.stock_qty} left`}</p>}
       </Link>
-      {!soldOut && <QuickAdd code={product.code} name={product.name} price={product.sell_price} />}
+      <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+        <Price amount={product.sell_price} compare={product.compare_at} className="min-w-0 font-serif text-[1.05rem] tabular-nums" />
+        {soldOut ? (
+          <span className="inline-flex h-9 shrink-0 items-center rounded-full bg-brand-ink/6 px-3 text-xs font-bold text-brand-ink/55">Sold out</span>
+        ) : (
+          <QuickAdd code={product.code} name={product.name} price={product.sell_price} />
+        )}
+      </div>
     </article>
   );
 }
 
-/** The usual grid of product cards. */
-export function ProductGrid({ products, className }: { products: StoreProduct[]; className?: string }) {
+/** The usual grid of product cards: two across on a phone, five on a wide screen. */
+export function ProductGrid({ products, className, numbered = false }: { products: StoreProduct[]; className?: string; numbered?: boolean }) {
   return (
-    <div className={cn("grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-10 md:grid-cols-3 lg:grid-cols-4 min-[2200px]:grid-cols-6", className)}>
+    <div className={cn("grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-4 md:grid-cols-4 lg:grid-cols-5 min-[2200px]:grid-cols-7", className)}>
       {products.map((product) => (
-        <ProductCard key={product.code} product={product} />
+        <ProductCard key={product.code} product={product} numbered={numbered} />
       ))}
     </div>
   );
