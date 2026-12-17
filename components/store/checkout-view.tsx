@@ -11,6 +11,7 @@ import { accountInfo, type SavedAddress } from "@/lib/store/account-client";
 import { AltPrice } from "@/components/store/currency";
 import { rupees } from "@/lib/store/money";
 import { trackPixel } from "@/lib/store/pixels";
+import { isOffline, queueOrder } from "@/lib/store/offline-orders";
 import type { StoreProduct } from "@/lib/server/store-catalog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { fieldClass } from "@/components/ui/input";
@@ -70,6 +71,7 @@ export function CheckoutView() {
   const [giftPending, setGiftPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [queued, setQueued] = useState(false);
 
   const [city, setCity] = useState("");
   const [codeInput, setCodeInput] = useState("");
@@ -193,6 +195,22 @@ export function CheckoutView() {
   const giftPays = gift ? Math.min(gift.balance, total) : 0;
   const toPay = total - giftPays;
 
+  if (queued) {
+    return (
+      <div className="store-wrap py-10 md:py-16">
+        <div className="panel mx-auto max-w-2xl p-6 sm:p-10">
+          <span className="grid size-12 place-items-center rounded-full bg-success/10 text-success">
+            <Check className="size-6" aria-hidden />
+          </span>
+          <p className="eyebrow mt-6">Order saved</p>
+          <h1 className="mt-2 font-serif text-3xl tracking-tight sm:text-4xl">You are offline</h1>
+          <p className="mt-4 leading-relaxed text-brand-ink/65">Your order is saved on this phone. It is sent automatically the moment you are back online. Keep the app or this site open once you have a connection.</p>
+          <Link href="/shop" className={cn(buttonVariants({ variant: "brand", size: "lg" }), "mt-6")}>Keep shopping</Link>
+        </div>
+      </div>
+    );
+  }
+
   if (placed) {
     return (
       <div className="store-wrap py-10 md:py-16">
@@ -269,10 +287,7 @@ export function CheckoutView() {
             const data = new FormData(e.currentTarget);
             setPending(true);
             setError(null);
-            void fetch("/api/store/orders", {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({
+            const payload = {
                 name: data.get("name"),
                 phone: data.get("phone"),
                 address: data.get("address"),
@@ -287,8 +302,8 @@ export function CheckoutView() {
                 referrer: arrivedFrom(),
                 utm: campaign(),
                 repeat: method === "cod" ? Number(repeat) : 0,
-              }),
-            })
+            };
+            void fetch("/api/store/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) })
               .then(async (res) => {
                 const body = (await res.json()) as { number?: string; total?: number; error?: string; due?: number; gift_applied?: number; gift_error?: string | null; instructions?: string | null; repeat_days?: number | null };
                 if (!res.ok || !body.number) throw new Error(body.error || "Could not place the order");
@@ -309,7 +324,20 @@ export function CheckoutView() {
                   repeatDays: body.repeat_days ?? null,
                 });
               })
-              .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not place the order"))
+              .catch((err: unknown) => {
+                if (isOffline(err)) {
+                  queueOrder(payload);
+                  try {
+                    sessionStorage.removeItem(CHECKOUT_KEY);
+                  } catch {
+                    // Private browsing. Nothing was kept.
+                  }
+                  clearCart();
+                  setQueued(true);
+                  return;
+                }
+                setError(err instanceof Error ? err.message : "Could not place the order");
+              })
               .finally(() => setPending(false));
           }}
         >

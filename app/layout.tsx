@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { StoreFooter } from "@/components/store/store-footer";
 import { StoreHeader } from "@/components/store/store-header";
 import { Pixels } from "@/components/store/pixels";
+import { OfflineSync } from "@/components/store/offline-sync";
 import { VisitBeacon } from "@/components/store/visit-beacon";
 import { listStoreProducts, storefront } from "@/lib/server/store-catalog";
 import { defaultNav } from "@/lib/store/nav";
@@ -97,6 +98,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </CurrencyProvider>
         <Toaster />
         <VisitBeacon />
+        <OfflineSync />
         <Language enabled={extras.theme.urdu} />
         {hasPixels && <Pixels ids={extras.pixels} />}
       </body>
