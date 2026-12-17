@@ -81,7 +81,7 @@ export function ProductBadges({ product, numbered = false }: { product: StorePro
   );
 }
 
-/** A product as the shop lists it: the photo in a white frame, its category and name, then the price beside an Add button. */
+/** A product as the shop lists it: the photo in a white frame, its category and name, then the price above its Add and Buy now buttons. */
 export function ProductCard({ product, className, numbered = false }: { product: StoreProduct; className?: string; numbered?: boolean }) {
   const soldOut = product.stock_qty < 1;
   const low = !soldOut && product.stock_qty <= LOW_STOCK;
@@ -101,10 +101,10 @@ export function ProductCard({ product, className, numbered = false }: { product:
         <h3 className="mt-1 line-clamp-2 text-sm leading-snug font-bold group-hover:underline group-hover:decoration-brand-yellow group-hover:decoration-2 group-hover:underline-offset-4">{product.name}</h3>
         {low && <p className="mt-1 text-xs font-bold text-[#a1560b]">{`Only ${product.stock_qty} left`}</p>}
       </Link>
-      <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+      <div className="mt-auto flex flex-col gap-2.5 pt-3">
         <Price amount={product.sell_price} compare={product.compare_at} className="min-w-0 font-serif text-[1.05rem] tabular-nums" />
         {soldOut ? (
-          <Badge variant="secondary" className="h-9 px-3 font-bold text-brand-ink/55">Sold out</Badge>
+          <Badge variant="secondary" className="h-9 w-full px-3 font-bold text-brand-ink/55">Sold out</Badge>
         ) : (
           <QuickAdd code={product.code} name={product.name} price={product.sell_price} />
         )}
