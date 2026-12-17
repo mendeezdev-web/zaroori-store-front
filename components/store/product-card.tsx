@@ -2,6 +2,8 @@ import Link from "next/link";
 
 import { Price } from "@/components/store/price";
 import { QuickAdd } from "@/components/store/quick-add";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import type { StoreProduct } from "@/lib/server/store-catalog";
 import { cn } from "@/lib/utils";
 
@@ -24,9 +26,9 @@ export function SaleBadge({ product, className }: { product: Pick<StoreProduct, 
   if (product.compare_at == null) return null;
   const off = percentOff(product);
   return (
-    <span className={cn("rounded-full bg-destructive px-2.5 py-1 text-[11px] leading-none font-extrabold text-white", className)}>
+    <Badge variant="sale" className={className}>
       {off ? `−${off}%` : "Sale"}
-    </span>
+    </Badge>
   );
 }
 
@@ -65,18 +67,16 @@ export function ProductThumb({ product, className }: { product: Pick<StoreProduc
 /** Only worth saying when it is about to run out: a shelf count on every card is noise. */
 const LOW_STOCK = 5;
 
-const pill = "rounded-full px-2 py-1 text-[10px] leading-none font-extrabold whitespace-nowrap";
-
 /** The small labels on a product photo: its place in the top ten or "Best seller", a sale, and "New". */
 export function ProductBadges({ product, numbered = false }: { product: StoreProduct; numbered?: boolean }) {
   const off = percentOff(product);
   return (
     <>
       <span className="absolute top-2 left-2 z-10 flex flex-col items-start gap-1">
-        {product.rank != null && <span className={cn(pill, "bg-brand-ink text-brand-yellow")}>{numbered ? `#${product.rank}` : "Best seller"}</span>}
-        {product.compare_at != null && <span className={cn(pill, "bg-destructive text-white")}>{off ? `−${off}%` : "Sale"}</span>}
+        {product.rank != null && <Badge variant="ink">{numbered ? `#${product.rank}` : "Best seller"}</Badge>}
+        {product.compare_at != null && <Badge variant="sale">{off ? `−${off}%` : "Sale"}</Badge>}
       </span>
-      {product.is_new && <span className={cn(pill, "absolute top-2 right-2 z-10 bg-brand-yellow text-brand-ink")}>New</span>}
+      {product.is_new && <Badge variant="brand" className="absolute top-2 right-2 z-10">New</Badge>}
     </>
   );
 }
@@ -88,7 +88,7 @@ export function ProductCard({ product, className, numbered = false }: { product:
   return (
     <article className={cn("group flex min-w-0 flex-col", className)}>
       <Link href={`/shop/${encodeURIComponent(product.code)}`} className="block rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/25">
-        <div className="relative aspect-square overflow-hidden rounded-2xl border border-brand-ink/10 bg-white p-2.5 transition-colors group-hover:border-brand-ink/35">
+        <Card className="relative aspect-square overflow-hidden rounded-2xl p-2.5 ring-brand-ink/10 transition-shadow group-hover:ring-brand-ink/35">
           <ProductBadges product={product} numbered={numbered} />
           {product.image_url ? (
             // Signed store photo. next/image would need a remote pattern for every Supabase host.
@@ -96,7 +96,7 @@ export function ProductCard({ product, className, numbered = false }: { product:
           ) : (
             <span className={cn("grid size-full place-items-center font-serif text-5xl text-brand-ink/25", CATEGORY_TONE[product.category] ?? CATEGORY_TONE.Home)}>{product.name.slice(0, 1)}</span>
           )}
-        </div>
+        </Card>
         <p className="mt-3 text-xs text-brand-ink/55">{product.category}</p>
         <h3 className="mt-1 line-clamp-2 text-sm leading-snug font-bold group-hover:underline group-hover:decoration-brand-yellow group-hover:decoration-2 group-hover:underline-offset-4">{product.name}</h3>
         {low && <p className="mt-1 text-xs font-bold text-[#a1560b]">{`Only ${product.stock_qty} left`}</p>}
@@ -104,7 +104,7 @@ export function ProductCard({ product, className, numbered = false }: { product:
       <div className="mt-auto flex items-center justify-between gap-2 pt-3">
         <Price amount={product.sell_price} compare={product.compare_at} className="min-w-0 font-serif text-[1.05rem] tabular-nums" />
         {soldOut ? (
-          <span className="inline-flex h-9 shrink-0 items-center rounded-full bg-brand-ink/6 px-3 text-xs font-bold text-brand-ink/55">Sold out</span>
+          <Badge variant="secondary" className="h-9 px-3 font-bold text-brand-ink/55">Sold out</Badge>
         ) : (
           <QuickAdd code={product.code} name={product.name} price={product.sell_price} />
         )}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search, SlidersHorizontal } from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -135,10 +136,10 @@ export function ShopFilters({ categories, values }: { categories: StoreCategory[
 
   return (
     <>
-      <Button type="button" variant="outline" className="h-10 border-[1.5px] border-brand-ink font-bold" onClick={() => setOpen(true)}>
+      <Button type="button" variant="stroke" onClick={() => setOpen(true)}>
         <SlidersHorizontal aria-hidden />
         Sort and filter
-        {active > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-brand-ink px-1 text-[11px] leading-none font-bold text-white tabular-nums">{active}</span>}
+        {active > 0 && <Badge variant="brand" className="tabular-nums">{active}</Badge>}
       </Button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="right" className="gap-0 p-0">

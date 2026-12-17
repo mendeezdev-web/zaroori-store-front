@@ -14,6 +14,10 @@ const buttonVariants = cva(
       variant: {
         default: "bg-brand-ink text-white hover:bg-brand-ink/85",
         brand: "bg-brand-yellow font-semibold text-brand-ink hover:brightness-95",
+        // The ink-lined pill of the yellow design: the Add button, the hero's second button, the filter button.
+        stroke: "border-[1.5px] border-brand-ink bg-white font-bold text-brand-ink hover:bg-brand-ink hover:text-white",
+        // A filter chip that is not switched on.
+        chip: "border-brand-ink/12 bg-white font-bold text-brand-ink hover:border-brand-ink",
         outline: "border-brand-ink/15 bg-white text-brand-ink hover:border-brand-ink/40 aria-expanded:border-brand-ink/40",
         secondary: "bg-brand-ink/6 text-brand-ink hover:bg-brand-ink/10",
         ghost: "text-brand-ink hover:bg-brand-ink/6 aria-expanded:bg-brand-ink/6",
@@ -22,7 +26,7 @@ const buttonVariants = cva(
       },
       size: {
         default: "h-10 px-4",
-        sm: "h-8 gap-1.5 px-3 text-[13px]",
+        sm: "h-9 gap-1.5 px-3.5 text-[13px]",
         lg: "h-12 px-6 text-[15px]",
         icon: "size-10",
         "icon-sm": "size-8",

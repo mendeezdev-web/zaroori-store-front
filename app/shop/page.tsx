@@ -4,6 +4,7 @@ import { SearchX } from "lucide-react";
 import { FreeDeliveryBar } from "@/components/store/free-delivery-bar";
 import { ProductGrid } from "@/components/store/product-card";
 import { buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { ShopFilters } from "@/components/store/shop-filters";
 import { deliveryTerms, listStoreCategories, listStoreProducts, storefront, type StoreProduct } from "@/lib/server/store-catalog";
 import { rupees as money } from "@/lib/store/money";
@@ -30,7 +31,7 @@ function Chip({ href, on, children }: { href: string; on: boolean; children: Rea
     <Link
       href={href}
       aria-current={on ? "true" : undefined}
-      className={cn("inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-[13px] font-bold whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/25", on ? "border-brand-ink bg-brand-ink text-white" : "border-brand-ink/12 bg-white hover:border-brand-ink")}
+      className={cn(buttonVariants({ variant: on ? "default" : "chip" }), "text-[13px] font-bold")}
     >
       {children}
     </Link>
@@ -132,12 +133,12 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
       </nav>
 
       {products.length === 0 ? (
-        <div className="panel mt-10 grid place-items-center px-6 py-16 text-center">
+        <Card className="mt-10 grid place-items-center px-6 py-16 text-center">
           <span className="grid size-14 place-items-center rounded-full bg-brand-ink/5"><SearchX aria-hidden className="size-6 text-brand-ink/50" /></span>
           <p className="mt-4 font-serif text-2xl">Nothing matches.</p>
           <p className="mt-2 max-w-xs text-sm text-brand-ink/60">Try another word, or take a filter off.</p>
-          <Link href="/shop" className={`${buttonVariants({ variant: "outline" })} mt-6`}>Show everything</Link>
-        </div>
+          <Link href="/shop" className={cn(buttonVariants({ variant: "stroke" }), "mt-6")}>Show everything</Link>
+        </Card>
       ) : grouped ? (
         groups.map((group) => {
           const names = [...new Set(group.items.map((product) => product.category))].sort(categoryOrder);

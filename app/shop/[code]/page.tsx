@@ -11,6 +11,11 @@ import { PlainText } from "@/components/store/plain-text";
 import { ProductGallery } from "@/components/store/product-gallery";
 import { ProductReviews } from "@/components/store/product-reviews";
 import { WishlistButton } from "@/components/store/wishlist-button";
+import { Badge } from "@/components/ui/badge";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import { buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { productOptions } from "@/lib/server/store-content";
 import { productExtras, productReviews, storeExtras } from "@/lib/server/store-extras";
 import { storefront } from "@/lib/server/store-catalog";
@@ -59,27 +64,29 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
 
   return (
     <div className="store-wrap py-6 md:py-8">
-      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-brand-ink/60">
-        <Link href="/" className="underline underline-offset-2 hover:text-brand-ink">Home</Link>
-        <span aria-hidden>/</span>
-        {range && rangeName && (
-          <>
-            <Link href={rangeHref(range.key)} className="underline underline-offset-2 hover:text-brand-ink">{rangeName}</Link>
-            <span aria-hidden>/</span>
-          </>
-        )}
-        <Link href={`/shop?category=${encodeURIComponent(product.category)}`} className="underline underline-offset-2 hover:text-brand-ink">{product.category}</Link>
-        <span aria-hidden>/</span>
-        <span className="max-w-[16rem] truncate text-brand-ink" aria-current="page">{product.name}</span>
-      </nav>
+      <Breadcrumb>
+        <BreadcrumbList className="text-[13px]">
+          <BreadcrumbItem><BreadcrumbLink render={<Link href="/" />} className="underline underline-offset-2">Home</BreadcrumbLink></BreadcrumbItem>
+          <BreadcrumbSeparator>/</BreadcrumbSeparator>
+          {range && rangeName && (
+            <>
+              <BreadcrumbItem><BreadcrumbLink render={<Link href={rangeHref(range.key)} />} className="underline underline-offset-2">{rangeName}</BreadcrumbLink></BreadcrumbItem>
+              <BreadcrumbSeparator>/</BreadcrumbSeparator>
+            </>
+          )}
+          <BreadcrumbItem><BreadcrumbLink render={<Link href={`/shop?category=${encodeURIComponent(product.category)}`} />} className="underline underline-offset-2">{product.category}</BreadcrumbLink></BreadcrumbItem>
+          <BreadcrumbSeparator>/</BreadcrumbSeparator>
+          <BreadcrumbItem><BreadcrumbPage className="max-w-[16rem] truncate">{product.name}</BreadcrumbPage></BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
       <div className="mt-5 grid items-start gap-8 md:grid-cols-2 md:gap-10">
         {photos.length > 1 ? (
           <ProductGallery name={product.name} photos={photos} sale={product.compare_at != null} badge={off ? `−${off}%` : undefined} note={note} />
         ) : (
-          <div className="relative aspect-square overflow-hidden rounded-3xl border border-brand-ink/10 bg-white p-5 md:p-7">
+          <Card className="relative aspect-square overflow-hidden p-5 ring-brand-ink/10 md:p-7">
             <span className="absolute top-4 left-4 z-10 flex flex-col items-start gap-1.5">
-              {note && <span className="rounded-full bg-brand-ink px-2.5 py-1.5 text-[11px] leading-none font-extrabold text-brand-yellow">{note}</span>}
-              {product.compare_at != null && <span className="rounded-full bg-destructive px-2.5 py-1.5 text-[11px] leading-none font-extrabold text-white">{off ? `−${off}%` : "Sale"}</span>}
+              {note && <Badge variant="ink" className="h-6 px-2.5">{note}</Badge>}
+              {product.compare_at != null && <Badge variant="sale" className="h-6 px-2.5">{off ? `−${off}%` : "Sale"}</Badge>}
             </span>
             {photos[0] ? (
               // Signed store photo. next/image would need a remote pattern for every Supabase host.
@@ -87,7 +94,7 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
             ) : (
               <span className="mist grid size-full place-items-center rounded-2xl font-serif text-8xl text-brand-ink/20">{product.name.slice(0, 1)}</span>
             )}
-          </div>
+          </Card>
         )}
         <div className="md:sticky md:top-32">
           <p className="text-[11px] font-bold tracking-[0.14em] text-brand-ink/60 uppercase">{[rangeName, product.category].filter(Boolean).join(" · ")}</p>
@@ -95,9 +102,7 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
           <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
             <Price amount={product.sell_price} compare={product.compare_at} className="font-serif text-[2rem] md:text-[2.4rem]" />
             {product.sale_slug && (
-              <Link href={`/sale/${product.sale_slug}`} className="inline-flex h-7 items-center rounded-full bg-destructive px-3 text-xs font-extrabold text-white transition hover:brightness-95">
-                On sale
-              </Link>
+              <Badge variant="sale" className="h-7 px-3" render={<Link href={`/sale/${product.sale_slug}`} />}>On sale</Badge>
             )}
           </div>
           <p className="mt-3 flex items-center gap-2 text-sm font-bold">
@@ -118,7 +123,7 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
                     <Link
                       href={`/shop/${encodeURIComponent(option.code)}`}
                       aria-current={option.current ? "page" : undefined}
-                      className={`inline-flex h-10 items-center rounded-full border px-4 text-sm font-medium transition-colors ${option.current ? "border-brand-ink bg-brand-ink text-white" : "border-brand-ink/15 bg-white hover:border-brand-ink"} ${option.inStock ? "" : "line-through opacity-50"}`}
+                      className={cn(buttonVariants({ variant: option.current ? "default" : "chip" }), !option.inStock && "line-through opacity-50")}
                     >
                       {option.label}
                       {!option.inStock && <span className="sr-only"> (out of stock)</span>}
@@ -131,7 +136,8 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
           <AddToCart code={product.code} stock={product.stock_qty} price={product.sell_price} />
           <WishlistButton code={product.code} />
           {shows("note") && (
-            <ul className="mist mt-5 grid gap-2 rounded-2xl p-4 text-[13px] leading-relaxed md:p-5">
+            <Card className="mt-5 rounded-2xl bg-(--color-brand-mist) p-4 ring-0 md:p-5">
+            <ul className="grid gap-2 text-[13px] leading-relaxed">
               <li>
                 <Link href="/delivery" className="hover:underline">
                   {delivery?.freeOver ? <><b>Free delivery from {rupees(delivery.freeOver)}.</b> Under that, a flat {rupees(delivery.fee)}.</> : delivery && delivery.fee === 0 ? <b>Free delivery on every order.</b> : <><b>Delivered to your door.</b> {delivery ? `A flat ${rupees(delivery.fee)} an order.` : "The charge shows at checkout, before you order."}</>}
@@ -140,6 +146,7 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
               <li><b>Cash on delivery.</b> Pay the rider when it arrives.</li>
               <li><Link href="/returns" className="hover:underline"><b>Returns and replacement</b> if anything arrives damaged.</Link></li>
             </ul>
+            </Card>
           )}
           {shows("details") && <dl className="mt-6 divide-y divide-brand-ink/8 border-y border-brand-ink/10 text-sm">
             <div className="flex items-baseline justify-between gap-4 py-3">

@@ -9,6 +9,10 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
+        // On a product photo: a place in the top ten, "New", and a price cut.
+        ink: "bg-brand-ink font-extrabold text-brand-yellow",
+        brand: "bg-brand-yellow font-extrabold text-brand-ink",
+        sale: "bg-destructive font-extrabold text-white",
         secondary:
           "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
         destructive:

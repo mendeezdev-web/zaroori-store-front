@@ -5,6 +5,7 @@ import { ArrowRight, ArrowUpRight, Banknote, RefreshCw, Tag, Truck, Wallet, Ware
 import { Price } from "@/components/store/price";
 import { ProductCard, ProductGrid, ProductMedia } from "@/components/store/product-card";
 import { buttonVariants } from "@/components/ui/button";
+import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import type { DeliveryTerms, StoreCategory, StoreProduct, StoreSale } from "@/lib/server/store-catalog";
 import { PlainText } from "@/components/store/plain-text";
 import { CATEGORY_PHOTO } from "@/lib/store/category-photos";
@@ -102,6 +103,7 @@ function PhotoTile({ product, className }: { product: StoreProduct; className?: 
 }
 
 const tileLabel = "text-[11px] font-extrabold tracking-[0.14em] uppercase";
+const priceTile = "flex h-full flex-col p-5 ring-[1.5px] ring-brand-ink transition-transform group-hover:-translate-y-0.5 md:p-6";
 
 export function HomeLanding({ products, categories, sales, home, collection, delivery, name }: {
   products: StoreProduct[];
@@ -155,9 +157,9 @@ export function HomeLanding({ products, categories, sales, home, collection, del
           <div className="mt-7 flex flex-wrap gap-3">
             <Link href="#top" className={cn(buttonVariants({ size: "lg" }), "font-bold")}>{ranked.length > 0 ? `Shop the Top ${ranked.length}` : "Shop the shelf"}</Link>
             {setCategory ? (
-              <Link href={shopHref({ category: setCategory.name })} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "border-[1.5px] border-brand-ink font-bold")}>See {setCategory.name}</Link>
+              <Link href={shopHref({ category: setCategory.name })} className={cn(buttonVariants({ variant: "stroke", size: "lg" }))}>See {setCategory.name}</Link>
             ) : (
-              <Link href="/shop" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "border-[1.5px] border-brand-ink font-bold")}>See all {products.length}</Link>
+              <Link href="/shop" className={cn(buttonVariants({ variant: "stroke", size: "lg" }))}>See all {products.length}</Link>
             )}
           </div>
         </div>
@@ -187,19 +189,23 @@ export function HomeLanding({ products, categories, sales, home, collection, del
         <ul className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
           {steps.map((step, index) => (
             <li key={step.price}>
-              <Link href={stepHref(step)} className={cn("group flex h-full flex-col rounded-3xl border-[1.5px] border-brand-ink p-5 outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-3 focus-visible:ring-ring/30 md:p-6", index === 1 ? "mist" : "bg-white")}>
-                <span className={tileLabel}>{step.label}</span>
-                <span className="mt-2 font-serif text-[2rem] leading-none md:text-[2.6rem]">{rupees(step.price)}</span>
-                <span className="mt-3 inline-flex items-center gap-1 text-[13px] text-brand-ink/60">{step.count} {step.count === 1 ? "item" : "items"} <ArrowRight aria-hidden className="size-3.5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180" /></span>
+              <Link href={stepHref(step)} className="group block h-full rounded-3xl outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
+                <Card className={cn(priceTile, index === 1 && "bg-(--color-brand-mist)")}>
+                  <span className={tileLabel}>{step.label}</span>
+                  <CardTitle className="mt-2 text-[2rem] leading-none md:text-[2.6rem]">{rupees(step.price)}</CardTitle>
+                  <CardDescription className="mt-3 inline-flex items-center gap-1 text-[13px]">{step.count} {step.count === 1 ? "item" : "items"} <ArrowRight aria-hidden className="size-3.5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180" /></CardDescription>
+                </Card>
               </Link>
             </li>
           ))}
           {setCategory && (
             <li>
-              <Link href={shopHref({ category: setCategory.name })} className="group flex h-full flex-col rounded-3xl border-[1.5px] border-brand-ink bg-brand-yellow p-5 outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-3 focus-visible:ring-ring/30 md:p-6">
-                <span className={tileLabel}>Gift-ready</span>
-                <span className="mt-2 font-serif text-[2rem] leading-none md:text-[2.6rem]">Sets</span>
-                <span className="mt-3 inline-flex items-center gap-1 text-[13px]">{setCategory.count} {setCategory.count === 1 ? "set" : "sets"} <ArrowRight aria-hidden className="size-3.5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180" /></span>
+              <Link href={shopHref({ category: setCategory.name })} className="group block h-full rounded-3xl outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
+                <Card className={cn(priceTile, "bg-brand-yellow")}>
+                  <span className={tileLabel}>Gift-ready</span>
+                  <CardTitle className="mt-2 text-[2rem] leading-none md:text-[2.6rem]">Sets</CardTitle>
+                  <CardDescription className="mt-3 inline-flex items-center gap-1 text-[13px] text-brand-ink">{setCategory.count} {setCategory.count === 1 ? "set" : "sets"} <ArrowRight aria-hidden className="size-3.5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180" /></CardDescription>
+                </Card>
               </Link>
             </li>
           )}
@@ -209,12 +215,12 @@ export function HomeLanding({ products, categories, sales, home, collection, del
     ranges: ranges.length > 0 && (
       <section className={cn("store-wrap mt-8 grid gap-4 md:mt-10", ranges.length > 1 && "lg:grid-cols-2")}>
         {ranges.map((range) => (
-          <div key={range.key} className="rounded-[1.75rem] p-6 md:p-7" style={{ background: range.tone }}>
-            <h2 className="font-serif text-[1.75rem] leading-tight md:text-[2rem]">{name} {range.title}</h2>
+          <Card key={range.key} className="rounded-[1.75rem] p-6 ring-0 md:p-7" style={{ background: range.tone }}>
+            <h2 data-slot="card-title" className="font-serif text-[1.75rem] leading-tight md:text-[2rem]">{name} {range.title}</h2>
             <div className="mt-2 flex items-start justify-between gap-6">
-              <p className="text-sm leading-relaxed text-brand-ink/65">
+              <CardDescription className="text-brand-ink/65">
                 {range.items.length} {range.items.length === 1 ? "essential" : "essentials"} for {range.names.slice(0, 7).join(", ").toLowerCase()}{range.names.length > 7 ? " and more" : ""}
-              </p>
+              </CardDescription>
               <Link href={rangeHref(range.key)} className="group inline-flex shrink-0 items-center gap-1.5 text-sm font-extrabold">
                 Shop <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180" />
               </Link>
@@ -222,7 +228,7 @@ export function HomeLanding({ products, categories, sales, home, collection, del
             <div className="mt-5 grid grid-cols-4 gap-3">
               {range.items.filter((product) => product.image_url).slice(0, 4).map((product) => <PhotoTile key={product.code} product={product} className="rounded-xl p-1.5" />)}
             </div>
-          </div>
+          </Card>
         ))}
       </section>
     ),
@@ -255,13 +261,15 @@ export function HomeLanding({ products, categories, sales, home, collection, del
         {sales.length > 0 ? (
           <ul className="grid gap-4">
             {sales.slice(0, 3).map((sale) => (
-              <li key={sale.slug} className="flex flex-col gap-6 rounded-[1.75rem] bg-brand-ink p-7 text-white md:flex-row md:items-center md:justify-between md:p-10">
+              <li key={sale.slug}>
+                <Card className="flex flex-col gap-6 rounded-[1.75rem] bg-brand-ink p-7 text-white ring-0 md:flex-row md:items-center md:justify-between md:p-10">
                 <div>
                   <p className={cn(tileLabel, "text-brand-yellow")}>On now · ends {endsOn(sale)}</p>
                   <p className="mt-3 font-serif text-3xl leading-tight text-balance md:text-[2.75rem]">{sale.title}</p>
                   {sale.blurb && <p className="mt-3 max-w-xl leading-relaxed text-white/70">{sale.blurb}</p>}
                 </div>
                 <Link href={`/sale/${sale.slug}`} className={cn(buttonVariants({ variant: "brand", size: "lg" }), "w-fit shrink-0 font-bold")}>Shop this sale</Link>
+                </Card>
               </li>
             ))}
           </ul>
@@ -284,9 +292,9 @@ export function HomeLanding({ products, categories, sales, home, collection, del
                 <Link
                   key={category.name}
                   href={shopHref({ category: category.name })}
-                  className={cn("flex flex-col rounded-2xl p-3.5 outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-3 focus-visible:ring-ring/30", set && "bg-brand-yellow")}
-                  style={set ? undefined : { background: toneOf(category.name) }}
+                  className="group block rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
                 >
+                  <Card className={cn("flex h-full flex-col rounded-2xl p-3.5 ring-0 transition-transform group-hover:-translate-y-0.5", set && "bg-brand-yellow")} style={set ? undefined : { background: toneOf(category.name) }}>
                   <span className="block size-13 overflow-hidden rounded-lg bg-white p-1">
                     {photo && <img src={photo} alt="" loading="lazy" className="size-full object-cover" />}
                   </span>
@@ -295,6 +303,7 @@ export function HomeLanding({ products, categories, sales, home, collection, del
                     <span className="pt-0.5 text-xs text-brand-ink/55 tabular-nums">{category.count}</span>
                   </span>
                   <span className="mt-2 pt-1 text-[10px] font-bold tracking-[0.12em] text-brand-ink/55 uppercase">{set ? "Ready-made sets" : `${name} ${range?.title ?? ""}`}</span>
+                  </Card>
                 </Link>
               );
             })}
