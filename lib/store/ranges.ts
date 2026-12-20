@@ -33,6 +33,7 @@ const CATEGORY: Record<string, { range: RangeKey; tone: string }> = {
   "Wardrobe & Storage": { range: "home", tone: "#f3ece4" },
   Storage: { range: "home", tone: "#f3ece4" },
   "Home Fixes": { range: "home", tone: "#efefe5" },
+  "Mobile Accessories": { range: "home", tone: "#e1e9f7" },
 };
 
 const FALLBACK_TONES = ["#ddf2f5", "#fce2e3", "#ffefc3", "#e6f3ec", "#eae1fe", "#fee3d0", "#e4ecf9", "#f3ece4"];
