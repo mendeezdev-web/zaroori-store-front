@@ -4,7 +4,7 @@ import { PROSE } from "@/components/store/plain-text";
 import { PolicyPage, ReadingPage } from "@/components/store/policy-page";
 import { policyText } from "@/lib/server/store-content";
 
-export const metadata = { title: "Returns · Zaroori" };
+export const metadata = { title: "Returns" };
 
 export default async function ReturnsPage() {
   // The store's own wording, when it has been written in the dashboard, replaces the built-in text.

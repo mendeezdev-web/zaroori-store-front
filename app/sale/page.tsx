@@ -2,10 +2,10 @@ import { ArrowRight, Tag } from "lucide-react";
 import Link from "next/link";
 
 import { EmptyState, PageIntro } from "@/components/store/page-intro";
-import { ProductGrid } from "@/components/store/product-card";
+import { StyledGrid } from "@/components/blush/card";
 import { listLiveSales, listStoreProducts } from "@/lib/server/store-catalog";
 
-export const metadata = { title: "Sale · Zaroori" };
+export const metadata = { title: "Sale" };
 
 export default async function SaleIndexPage() {
   let sales: Awaited<ReturnType<typeof listLiveSales>> = [];
@@ -53,7 +53,7 @@ export default async function SaleIndexPage() {
           Nothing is on sale right now.
         </EmptyState>
       ) : (
-        <ProductGrid products={discounted} className="mt-12 md:mt-16" />
+        <StyledGrid products={discounted} className="mt-12 md:mt-16" />
       )}
     </div>
   );

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { EmptyState, PageIntro } from "@/components/store/page-intro";
-import { ProductGrid } from "@/components/store/product-card";
+import { StyledGrid } from "@/components/blush/card";
 import { getStoreCollection } from "@/lib/server/store-content";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -35,7 +35,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
           Nothing in this collection right now.
         </EmptyState>
       ) : (
-        <ProductGrid products={products} className="mt-8 md:mt-12" />
+        <StyledGrid products={products} className="mt-8 md:mt-12" />
       )}
     </div>
   );

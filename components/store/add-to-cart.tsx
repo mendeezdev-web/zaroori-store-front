@@ -9,7 +9,8 @@ import { addToCart, openCart } from "@/lib/store/cart";
 import { rupees } from "@/lib/store/money";
 import { trackPixel } from "@/lib/store/pixels";
 
-export function AddToCart({ code, stock, price }: { code: string; stock: number; price?: number }) {
+/** `soldOutLabel` is what the button says when there is no stock: "Out of stock", or "Coming soon" in a shop whose products have not arrived yet. */
+export function AddToCart({ code, stock, price, soldOutLabel = "Out of stock" }: { code: string; stock: number; price?: number; soldOutLabel?: string }) {
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -34,7 +35,7 @@ export function AddToCart({ code, stock, price }: { code: string; stock: number;
         }}
       >
         {stock >= 1 && added && <Check aria-hidden />}
-        <span>{stock < 1 ? "Out of stock" : added ? "Added" : price == null ? "Add to cart" : `Add to cart · ${rupees(price * qty)}`}</span>
+        <span>{stock < 1 ? soldOutLabel : added ? "Added" : price == null ? "Add to cart" : `Add to cart · ${rupees(price * qty)}`}</span>
       </Button>
     </div>
   );

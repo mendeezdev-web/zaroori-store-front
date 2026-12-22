@@ -5,7 +5,7 @@ import { PolicyPage } from "@/components/store/policy-page";
 import { buttonVariants } from "@/components/ui/button";
 import { policyText } from "@/lib/server/store-content";
 
-export const metadata = { title: "Delivery · Zaroori" };
+export const metadata = { title: "Delivery" };
 
 const STEPS = [
   { n: "01", title: "You choose", body: "Pick from the range. The cart keeps the pieces in this browser until you check out." },

@@ -1,7 +1,7 @@
 import { PageIntro } from "@/components/store/page-intro";
 import { OrderLookup } from "@/components/store/order-lookup";
 
-export const metadata = { title: "Order · Zaroori" };
+export const metadata = { title: "Order" };
 
 function one(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value)?.trim() ?? "";

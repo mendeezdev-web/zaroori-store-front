@@ -5,7 +5,7 @@ import { cache } from "react";
 import { createAdminClient } from "@/lib/server/admin";
 import { currentStoreId, storeSlug } from "@/lib/server/store-catalog";
 import { SKU_PHOTO_BUCKET } from "@/lib/sku-photo";
-import { readHome, readPixels, readTheme, type HomeConfig, type Pixels, type Theme } from "@/lib/store/extras";
+import { readHome, readPixels, readTheme, type HomeConfig, type Pixels, type StoreStyle, type Theme } from "@/lib/store/extras";
 
 export type StoreExtras = { home: HomeConfig; theme: Theme; pixels: Pixels; instructions: Record<string, string> };
 
@@ -34,6 +34,16 @@ export const storeExtras = cache(async (): Promise<StoreExtras> => {
   } catch {
     return fallback;
   }
+});
+
+/**
+ * Which layout family this store uses. Set in the store's theme (the dashboard keeps it when colours change);
+ * STORE_STYLE is the fallback for a website that has not got its store row set up yet.
+ */
+export const storeStyle = cache(async (): Promise<StoreStyle> => {
+  const { theme } = await storeExtras();
+  if (theme.style) return theme.style;
+  return process.env.STORE_STYLE?.trim().toLowerCase() === "blush" ? "blush" : "";
 });
 
 export type ProductExtras = { description: string | null; seoTitle: string | null; seoDescription: string | null; photos: string[] };

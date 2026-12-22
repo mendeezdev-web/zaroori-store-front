@@ -3,7 +3,7 @@ import { PolicyPage, ReadingPage } from "@/components/store/policy-page";
 import { policyText } from "@/lib/server/store-content";
 import { storeExtras } from "@/lib/server/store-extras";
 
-export const metadata = { title: "Privacy · Zaroori" };
+export const metadata = { title: "Privacy" };
 
 export default async function PrivacyPage() {
   // The store's own wording, when it has been written in the dashboard, replaces the built-in text.

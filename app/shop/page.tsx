@@ -1,18 +1,20 @@
 import Link from "next/link";
 import { SearchX } from "lucide-react";
 
+import { BlushShop } from "@/components/blush/shop";
 import { FreeDeliveryBar } from "@/components/store/free-delivery-bar";
 import { ProductGrid } from "@/components/store/product-card";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ShopFilters } from "@/components/store/shop-filters";
 import { deliveryTerms, listStoreCategories, listStoreProducts, storefront, type StoreProduct } from "@/lib/server/store-catalog";
+import { storeStyle } from "@/lib/server/store-extras";
 import { rupees as money } from "@/lib/store/money";
 import { shopHref } from "@/lib/store/nav";
 import { categoryOrder, isSetCategory, priceSteps, rangeHref, rangeOf, RANGES, stepHref, type RangeKey } from "@/lib/store/ranges";
 import { cn } from "@/lib/utils";
 
-export const metadata = { title: "Shop · Zaroori" };
+export const metadata = { title: "Shop" };
 
 const SORTS = new Set(["name", "price-asc", "price-desc"]);
 
@@ -50,8 +52,9 @@ function CategoryBlock({ name, products }: { name: string; products: StoreProduc
   );
 }
 
-export default async function ShopPage({ searchParams }: { searchParams: Promise<Record<"category" | "q" | "sort" | "min" | "max" | "stock" | "range" | "best", string | string[] | undefined>> }) {
+export default async function ShopPage({ searchParams }: { searchParams: Promise<Record<"category" | "q" | "sort" | "min" | "max" | "stock" | "range" | "best" | "page", string | string[] | undefined>> }) {
   const params = await searchParams;
+  if ((await storeStyle()) === "blush") return <BlushShop params={params} />;
   const q = one(params.q);
   const category = one(params.category);
   const sortParam = one(params.sort);

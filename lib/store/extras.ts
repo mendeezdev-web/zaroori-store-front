@@ -97,13 +97,17 @@ export function readProductPage(value: unknown): ProductPage {
   return { hide, relatedFirst: raw.relatedFirst === true };
 }
 
-export type Theme = { accent: string; ink: string; paper: string; font: "" | "sans" | "serif"; urdu: boolean; product: ProductPage };
+/** The layout family a store uses. "" is the plain yellow shop; "blush" is the pink, rounded, animated one for beauty and girls' shops. */
+export type StoreStyle = "" | "blush";
+
+export type Theme = { accent: string; ink: string; paper: string; font: "" | "sans" | "serif"; urdu: boolean; product: ProductPage; style: StoreStyle };
 
 export function readTheme(value: unknown): Theme {
   const raw = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   const hex = (key: string) => (typeof raw[key] === "string" && /^#[0-9a-fA-F]{6}$/.test(raw[key] as string) ? (raw[key] as string).toLowerCase() : "");
   const font = raw.font === "sans" || raw.font === "serif" ? raw.font : "";
-  return { accent: hex("accent"), ink: hex("ink"), paper: hex("paper"), font, urdu: raw.urdu === true, product: readProductPage(raw.product) };
+  const style: StoreStyle = raw.style === "blush" ? "blush" : "";
+  return { accent: hex("accent"), ink: hex("ink"), paper: hex("paper"), font, urdu: raw.urdu === true, product: readProductPage(raw.product), style };
 }
 
 export const NOTIFY_KINDS = ["order_placed", "order_shipped", "payment_reminder", "checkout_reminder"] as const;

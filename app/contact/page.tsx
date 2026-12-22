@@ -3,7 +3,7 @@ import { Tag, Truck } from "lucide-react";
 import { PageIntro } from "@/components/store/page-intro";
 import { ContactForm } from "@/components/store/contact-form";
 
-export const metadata = { title: "Contact · Zaroori" };
+export const metadata = { title: "Contact" };
 
 export default function ContactPage() {
   return (

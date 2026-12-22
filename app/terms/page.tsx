@@ -2,7 +2,7 @@ import { PROSE } from "@/components/store/plain-text";
 import { PolicyPage, ReadingPage } from "@/components/store/policy-page";
 import { policyText } from "@/lib/server/store-content";
 
-export const metadata = { title: "Terms · Zaroori" };
+export const metadata = { title: "Terms" };
 
 export default async function TermsPage() {
   // The store's own wording, when it has been written in the dashboard, replaces the built-in text.

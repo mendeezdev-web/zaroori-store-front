@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 
 
 import { AddToCart } from "@/components/store/add-to-cart";
-import { percentOff, ProductGrid } from "@/components/store/product-card";
+import { ProductArt } from "@/components/blush/art";
+import { StyledGrid } from "@/components/blush/card";
+import { percentOff } from "@/components/store/product-card";
 import { deliveryTerms, getStoreProduct, listStoreProducts } from "@/lib/server/store-catalog";
 import { Price } from "@/components/store/price";
 import { PlainText } from "@/components/store/plain-text";
@@ -17,7 +19,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { productOptions } from "@/lib/server/store-content";
-import { productExtras, productReviews, storeExtras } from "@/lib/server/store-extras";
+import { productExtras, productReviews, storeExtras, storeStyle } from "@/lib/server/store-extras";
 import { storefront } from "@/lib/server/store-catalog";
 import { rupees } from "@/lib/store/money";
 import { isSetCategory, rangeHref, rangeOf, RANGES } from "@/lib/store/ranges";
@@ -29,7 +31,7 @@ export async function generateMetadata({ params }: { params: Promise<{ code: str
   const [extras, shop] = await Promise.all([productExtras(product.code), storefront()]);
   const description = extras.seoDescription ?? (extras.description ? extras.description.replace(/\s+/g, " ").slice(0, 160) : undefined);
   return {
-    title: extras.seoTitle ?? `${product.name} · ${shop.name}`,
+    title: { absolute: extras.seoTitle ?? `${product.name} · ${shop.name}` },
     description,
     openGraph: { title: extras.seoTitle ?? product.name, description, images: product.image_url?.startsWith("/") ? [product.image_url] : undefined },
   };
@@ -49,12 +51,13 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
     storefront(),
   ]);
   const layout = (await storeExtras()).theme.product;
+  const blush = (await storeStyle()) === "blush";
   const shows = (part: (typeof layout.hide)[number]) => !layout.hide.includes(part);
   const reviewsPart = shows("reviews") && <ProductReviews code={product.code} average={reviews.average} count={reviews.count} reviews={reviews.reviews} />;
   const photos = [product.image_url, ...extras.photos].filter((photo): photo is string => !!photo);
   const optionCodes = new Set(options.map((option) => option.code));
   const related = sameCategory.filter((p) => p.code !== product.code && !optionCodes.has(p.code)).slice(0, 5);
-  const range = isSetCategory(product.category) ? null : RANGES.find((item) => item.key === rangeOf(product.category)) ?? null;
+  const range = blush || isSetCategory(product.category) ? null : RANGES.find((item) => item.key === rangeOf(product.category)) ?? null;
   const rangeName = range ? `${shop.name} ${range.title}` : null;
   const note = product.rank != null ? `#${product.rank} this month` : undefined;
 
@@ -92,7 +95,11 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
               // Signed store photo. next/image would need a remote pattern for every Supabase host.
               <img src={photos[0]} alt={product.name} className="size-full object-contain" />
             ) : (
-              <span className="mist grid size-full place-items-center rounded-2xl font-serif text-8xl text-brand-ink/20">{product.name.slice(0, 1)}</span>
+              blush ? (
+                <span className="absolute inset-5 overflow-hidden rounded-2xl"><ProductArt code={product.code} category={product.category} /></span>
+              ) : (
+                <span className="mist grid size-full place-items-center rounded-2xl font-serif text-8xl text-brand-ink/20">{product.name.slice(0, 1)}</span>
+              )
             )}
           </Card>
         )}
@@ -107,7 +114,7 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
           </div>
           <p className="mt-3 flex items-center gap-2 text-sm font-bold">
             <span aria-hidden className={`size-2 rounded-full ${soldOut ? "bg-brand-ink/30" : low ? "bg-[#d97706]" : "bg-success"}`} />
-            <span className={soldOut ? "text-brand-ink/55" : undefined}>{soldOut ? "Out of stock" : low ? `Only ${product.stock_qty} left` : "In stock"}</span>
+            <span className={soldOut ? "text-brand-ink/55" : undefined}>{soldOut ? (blush ? "Coming soon" : "Out of stock") : low ? `Only ${product.stock_qty} left` : "In stock"}</span>
           </p>
           {extras.description && (
             <div className="mt-5">
@@ -133,7 +140,7 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
               </ul>
             </nav>
           )}
-          <AddToCart code={product.code} stock={product.stock_qty} price={product.sell_price} />
+          <AddToCart code={product.code} stock={product.stock_qty} price={product.sell_price} soldOutLabel={blush ? "Coming soon" : undefined} />
           <WishlistButton code={product.code} />
           {shows("note") && (
             <Card className="mt-5 rounded-2xl bg-(--color-brand-mist) p-4 ring-0 md:p-5">
@@ -163,7 +170,7 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
             </div>
             <div className="flex items-baseline justify-between gap-4 py-3">
               <dt className="text-brand-ink/55">In stock</dt>
-              <dd className="text-end font-medium tabular-nums">{product.stock_qty}</dd>
+              <dd className="text-end font-medium tabular-nums">{soldOut && blush ? "Coming soon" : product.stock_qty}</dd>
             </div>
           </dl>}
         </div>
@@ -175,7 +182,7 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
             <h2 className="font-serif text-[1.75rem] leading-tight md:text-[2.25rem]">More in {product.category}</h2>
             <Link href={`/shop?category=${encodeURIComponent(product.category)}`} className="shrink-0 pb-1 text-sm font-bold underline decoration-[1.5px] underline-offset-4">See all</Link>
           </div>
-          <ProductGrid products={related} className="mt-6 md:mt-8" />
+          <StyledGrid products={related} className="mt-6 md:mt-8" />
         </section>
       )}
       {layout.relatedFirst && reviewsPart}

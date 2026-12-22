@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { EmptyState, PageIntro } from "@/components/store/page-intro";
-import { ProductGrid } from "@/components/store/product-card";
+import { StyledGrid } from "@/components/blush/card";
 import { getLiveSale } from "@/lib/server/store-catalog";
 
 export default async function SalePage({ params }: { params: Promise<{ slug: string }> }) {
@@ -35,7 +35,7 @@ export default async function SalePage({ params }: { params: Promise<{ slug: str
           This sale has no products left in the shop.
         </EmptyState>
       ) : (
-        <ProductGrid products={page.products} className="mt-8 md:mt-12" />
+        <StyledGrid products={page.products} className="mt-8 md:mt-12" />
       )}
     </div>
   );

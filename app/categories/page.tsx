@@ -1,12 +1,14 @@
 import { LayoutGrid } from "lucide-react";
 import Link from "next/link";
 
+import { BlushCategories } from "@/components/blush/categories";
 import { EmptyState, PageIntro } from "@/components/store/page-intro";
 import { listStoreCategories, listStoreProducts } from "@/lib/server/store-catalog";
+import { storeStyle } from "@/lib/server/store-extras";
 import { CATEGORY_PHOTO } from "@/lib/store/category-photos";
 import { shopHref } from "@/lib/store/nav";
 
-export const metadata = { title: "Categories · Zaroori" };
+export const metadata = { title: "Categories" };
 
 export default async function CategoriesPage() {
   let categories: Awaited<ReturnType<typeof listStoreCategories>> = [];
@@ -16,6 +18,12 @@ export default async function CategoriesPage() {
   } catch (err) {
     const message = err instanceof Error ? err.message : "Could not load categories";
     return <p className="mx-auto max-w-xl px-5 py-20 text-sm">{message}. Run the store migration, then refresh.</p>;
+  }
+
+  if ((await storeStyle()) === "blush") {
+    const ready: Record<string, number> = {};
+    for (const product of products) if (product.stock_qty > 0) ready[product.category] = (ready[product.category] ?? 0) + 1;
+    return <BlushCategories categories={categories} ready={ready} />;
   }
 
   return (
