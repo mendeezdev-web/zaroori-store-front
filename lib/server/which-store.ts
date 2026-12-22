@@ -12,6 +12,26 @@ function defaultSlug(): string {
   return (process.env.STORE_SLUG || "zaroori").trim().toLowerCase();
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The slug of the store named by STORE_ID. Every website reads the one shared database; STORE_ID says which store it shows. Empty when STORE_ID is not set or not found. */
+let idSlug: { id: string; slug: string | null; until: number } | null = null;
+
+async function slugForStoreId(): Promise<string> {
+  const id = (process.env.STORE_ID ?? "").trim();
+  if (!UUID.test(id)) return "";
+  if (idSlug && idSlug.id === id && idSlug.until > Date.now()) return idSlug.slug ?? "";
+  let slug: string | null = null;
+  try {
+    const { data } = await createAdminClient().from("stores").select("slug").eq("id", id).maybeSingle();
+    slug = (data?.slug as string | undefined) ?? null;
+  } catch {
+    slug = null;
+  }
+  idSlug = { id, slug, until: Date.now() + (slug ? 60_000 : 5_000) };
+  return slug ?? "";
+}
+
 /** Set STORE_BASE_DOMAIN (for example yourshop.com) to serve every store from this one website. Empty keeps one store per website. */
 export function sharedDomain(): string {
   return cleanBase(process.env.STORE_BASE_DOMAIN);
@@ -39,17 +59,18 @@ const requestHost = cache(async (): Promise<string> => cleanHost((await headers(
 
 /**
  * Which store this request is for.
- * Without STORE_BASE_DOMAIN it is always the one in STORE_SLUG, and pages can still be built ahead of time.
+ * Without STORE_BASE_DOMAIN it is always the one in STORE_ID (or STORE_SLUG), and pages can still be built ahead of time.
  * With it, kids.yourshop.com is the store "kids", a store's own domain is matched to that store,
  * and anything else (the shared domain itself, preview links) is the main store.
  */
 export const storeSlug = cache(async (): Promise<string> => {
+  const fallback = (await slugForStoreId()) || defaultSlug();
   const base = sharedDomain();
-  if (!base) return defaultSlug();
+  if (!base) return fallback;
   const found = readHost(await requestHost(), base);
   if (found.kind === "store") return found.slug;
-  if (found.kind === "other") return (await slugForDomain(found.host)) ?? defaultSlug();
-  return defaultSlug();
+  if (found.kind === "other") return (await slugForDomain(found.host)) ?? fallback;
+  return fallback;
 });
 
 /** This website's address, for links in emails and page details. Follows the address the visitor used when stores share one website. */
