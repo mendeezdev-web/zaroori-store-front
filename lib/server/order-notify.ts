@@ -6,6 +6,15 @@ import { createAdminClient } from "@/lib/server/admin";
 import { emailReady, sendEmail } from "@/lib/server/email";
 import { sendWebhooks, type WebhookEvent } from "@/lib/server/webhooks";
 
+/** Anyone can type anything at checkout and these emails leave from the store's address, so only two words of letters are kept. */
+function greetingName(name: string | null | undefined): string {
+  const words = String(name ?? "")
+    .split(/\s+/)
+    .map((word) => word.replace(/[^\p{L}\p{M}'’-]/gu, "").slice(0, 20))
+    .filter((word) => /\p{L}/u.test(word));
+  return words.slice(0, 2).join(" ") || "there";
+}
+
 /**
  * Runs after an order changed: tells the store's webhooks, and emails the customer when the store has
  * switched that message on. Never throws; a failure here must not undo the change that was just saved.
@@ -31,7 +40,7 @@ export async function afterOrderChange(id: string, event: WebhookEvent, emailKin
       const template = readNotifications(store.notifications)[emailKind];
       if (template.email) {
         const text = fillTemplate(template.text, {
-          name: order.customer_name as string,
+          name: greetingName(order.customer_name as string),
           number: order.number as string,
           store: store.name,
           total: rs(Number(order.total)),
