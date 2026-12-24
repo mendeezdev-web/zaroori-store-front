@@ -11,7 +11,9 @@ import { deliveryTerms, getStoreProduct, listStoreProducts } from "@/lib/server/
 import { Price } from "@/components/store/price";
 import { PlainText } from "@/components/store/plain-text";
 import { ProductGallery } from "@/components/store/product-gallery";
+import { ProductData, ProductShare } from "@/components/store/product-share";
 import { ProductReviews } from "@/components/store/product-reviews";
+import { Photo } from "@/components/store/photo";
 import { WishlistButton } from "@/components/store/wishlist-button";
 import { Badge } from "@/components/ui/badge";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
@@ -33,7 +35,7 @@ export async function generateMetadata({ params }: { params: Promise<{ code: str
   return {
     title: { absolute: extras.seoTitle ?? `${product.name} · ${shop.name}` },
     description,
-    openGraph: { title: extras.seoTitle ?? product.name, description, images: product.image_url?.startsWith("/") ? [product.image_url] : undefined },
+    openGraph: { title: extras.seoTitle ?? product.name, description, images: product.image_url ? [product.image_url] : undefined },
   };
 }
 
@@ -67,6 +69,7 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
 
   return (
     <div className="store-wrap py-6 md:py-8">
+      <ProductData product={product} photos={photos} description={extras.description} rating={reviews} />
       <Breadcrumb>
         <BreadcrumbList className="text-[13px]">
           <BreadcrumbItem><BreadcrumbLink render={<Link href="/" />} className="underline underline-offset-2">Home</BreadcrumbLink></BreadcrumbItem>
@@ -92,8 +95,9 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
               {product.compare_at != null && <Badge variant="sale" className="h-6 px-2.5">{off ? `−${off}%` : "Sale"}</Badge>}
             </span>
             {photos[0] ? (
-              // Signed store photo. next/image would need a remote pattern for every Supabase host.
-              <img src={photos[0]} alt={product.name} className="size-full object-contain" />
+              <span className="relative block size-full">
+                <Photo src={photos[0]} alt={product.name} sizes="(min-width: 768px) 50vw, 100vw" eager className="object-contain" />
+              </span>
             ) : (
               blush ? (
                 <span className="absolute inset-5 overflow-hidden rounded-2xl"><ProductArt code={product.code} category={product.category} /></span>
@@ -140,8 +144,9 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
               </ul>
             </nav>
           )}
-          <AddToCart code={product.code} stock={product.stock_qty} price={product.sell_price} soldOutLabel={blush ? "Coming soon" : undefined} />
+          <AddToCart code={product.code} name={product.name} stock={product.stock_qty} price={product.sell_price} soldOutLabel={blush ? "Coming soon" : undefined} />
           <WishlistButton code={product.code} />
+          <ProductShare product={product} />
           {shows("note") && (
             <Card className="mt-5 rounded-2xl bg-(--color-brand-mist) p-4 ring-0 md:p-5">
             <ul className="grid gap-2 text-[13px] leading-relaxed">

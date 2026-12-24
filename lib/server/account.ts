@@ -7,6 +7,9 @@ import { cookies } from "next/headers";
 
 import { createAdminClient } from "@/lib/server/admin";
 import { currentStoreId } from "@/lib/server/store-catalog";
+import { phoneKey } from "@/lib/store/checks";
+
+export { phoneKey };
 
 const scryptAsync = promisify(scrypt) as (password: string, salt: Buffer, keylen: number) => Promise<Buffer>;
 
@@ -14,15 +17,6 @@ export const ACCOUNT_COOKIE = "zr_account";
 const SESSION_DAYS = 30;
 
 export type Account = { id: string; storeId: string; name: string; phone: string; email: string | null };
-
-/** The same phone, however it was typed. Keep in step with public.phone_key in the database. */
-export function phoneKey(phone: string): string {
-  const d = phone.replace(/[^0-9]/g, "");
-  if (d.startsWith("0092") && d.length >= 12) return `0${d.slice(4)}`;
-  if (d.startsWith("92") && d.length === 12) return `0${d.slice(2)}`;
-  if (d.startsWith("3") && d.length === 10) return `0${d}`;
-  return d;
-}
 
 /** A salted scrypt hash. The password itself is never stored or logged. */
 export async function hashPassword(password: string): Promise<string> {

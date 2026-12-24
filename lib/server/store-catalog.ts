@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 
 import { shopName } from "@/lib/store/money";
+import { searchProducts } from "@/lib/store/search";
 import { createAdminClient } from "@/lib/server/admin";
 import { SKU_PHOTO_BUCKET } from "@/lib/sku-photo";
 import { sharedDomain, storeSlug } from "@/lib/server/which-store";
@@ -25,6 +26,8 @@ export type StoreProduct = {
   sale_slugs: string[];
   stock_qty: number;
   image_url: string | null;
+  /** When it was added to the catalog, for "newest first". */
+  added_at?: string | null;
   /** Added to the catalog in the last 30 days. */
   is_new: boolean;
   /** Place among the store's ten best sellers of the last 30 days, 1 first. Null outside the ten, or when too little has sold to rank. */
@@ -94,9 +97,9 @@ async function activeRows(): Promise<Row[]> {
 
   const rows = (data ?? []) as Row[];
   const paths = rows.map((r) => r.image_path).filter((p): p is string => !!p);
-  const signed = await signPhotos(paths);
+  const uploads = photoUrls(paths);
   return rows.map((r) => {
-    const uploaded = r.image_path ? (signed[r.image_path] ?? null) : null;
+    const uploaded = r.image_path ? (uploads[r.image_path] ?? null) : null;
     return { ...r, image_path: bundledImage(r.code) ?? uploaded };
   });
 }
@@ -106,20 +109,14 @@ function bundledImage(code: string): string | null {
   return existsSync(path.join(process.cwd(), "public", "products", file)) ? `/products/${file}` : null;
 }
 
-async function signPhotos(paths: string[]): Promise<Record<string, string>> {
+/**
+ * The photo bucket is public, so a photo keeps one address: a phone can reuse what it has downloaded,
+ * and a link shared on WhatsApp or Facebook still shows the picture later.
+ */
+export function photoUrls(paths: string[]): Record<string, string> {
   if (paths.length === 0) return {};
-  try {
-    const admin = createAdminClient();
-    const { data, error } = await admin.storage.from(SKU_PHOTO_BUCKET).createSignedUrls(paths, 60 * 60);
-    if (error || !data) return {};
-    const urls: Record<string, string> = {};
-    for (const item of data) {
-      if (item.path && item.signedUrl) urls[item.path] = item.signedUrl;
-    }
-    return urls;
-  } catch {
-    return {};
-  }
+  const bucket = createAdminClient().storage.from(SKU_PHOTO_BUCKET);
+  return Object.fromEntries(paths.map((file) => [file, bucket.getPublicUrl(file).data.publicUrl]));
 }
 
 type Offer = { price: number; slug: string; slugs: string[] };
@@ -210,6 +207,7 @@ function toProduct(row: Row, offer?: Offer, rank: number | null = null): StorePr
     sale_slugs: offer?.slugs ?? [],
     stock_qty: Number(row.stock_qty),
     image_url: row.image_path,
+    added_at: row.created_at ?? null,
     is_new: row.created_at != null && Date.now() - new Date(row.created_at).getTime() < NEW_FOR_DAYS * 86_400_000,
     rank,
   };
@@ -222,18 +220,17 @@ const loadProducts = cache(async (): Promise<StoreProduct[]> => {
 });
 
 export async function listStoreProducts(opts: { category?: string; q?: string; limit?: number; sort?: string; min?: number; max?: number; inStock?: boolean } = {}): Promise<StoreProduct[]> {
-  const q = opts.q?.trim().toLowerCase() ?? "";
   const categories = (opts.category ?? "").split(",").map((name) => name.trim()).filter(Boolean);
   const limit = Math.min(Math.max(opts.limit ?? CAP, 1), CAP);
   const rows = await loadProducts();
-  const list = [...rows]
+  const list = searchProducts(rows, opts.q ?? "")
     .filter((p) => categories.length === 0 || categories.includes(p.category))
-    .filter((p) => !q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q))
     .filter((p) => opts.min == null || p.sell_price >= opts.min)
     .filter((p) => opts.max == null || p.sell_price <= opts.max)
     .filter((p) => !opts.inStock || p.stock_qty > 0);
   if (opts.sort === "price-asc") list.sort((a, b) => a.sell_price - b.sell_price);
   else if (opts.sort === "price-desc") list.sort((a, b) => b.sell_price - a.sell_price);
+  else if (opts.sort === "newest") list.sort((a, b) => (b.added_at ?? "").localeCompare(a.added_at ?? "") || a.name.localeCompare(b.name));
   else list.sort((a, b) => a.name.localeCompare(b.name));
   return list.slice(0, limit);
 }

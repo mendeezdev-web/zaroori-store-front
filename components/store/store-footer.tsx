@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { Mail, MapPin, Phone } from "lucide-react";
+import { Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 
 import { Wordmark } from "@/components/brand/logo";
 import type { MenuItem } from "@/lib/store/content";
-import { linkedOrigin } from "@/lib/site-url";
+import { waLink, waNumber } from "@/lib/store/checks";
 
 type Contact = { email: string | null; phone: string | null; address: string | null };
 
@@ -19,7 +19,7 @@ const HELP: MenuItem[] = [
 
 /** `shop` is the links under "Shop": the footer menu from the dashboard, or the header's own links when none is set. */
 export function StoreFooter({ shop = [], contact, name = "Zaroori" }: { shop?: MenuItem[]; contact?: Contact; name?: string }) {
-  const dashboard = linkedOrigin(process.env.NEXT_PUBLIC_DASHBOARD_URL, "http://localhost:3000/home");
+  const whatsapp = waNumber(contact?.phone);
   const own = name.trim().toLowerCase() === "zaroori";
   const hasContact = Boolean(contact && (contact.phone || contact.email || contact.address));
 
@@ -64,6 +64,12 @@ export function StoreFooter({ shop = [], contact, name = "Zaroori" }: { shop?: M
                     <span>{contact.phone}</span>
                   </a>
                 )}
+                {whatsapp && (
+                  <a href={waLink(whatsapp, "Assalam o alaikum, I have a question.")} target="_blank" rel="noreferrer" className={`${link} flex items-start gap-2.5`}>
+                    <MessageCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-yellow" />
+                    <span>WhatsApp us</span>
+                  </a>
+                )}
                 {contact.email && (
                   <a href={`mailto:${contact.email}`} className={`${link} flex items-start gap-2.5`}>
                     <Mail aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-yellow" />
@@ -89,7 +95,6 @@ export function StoreFooter({ shop = [], contact, name = "Zaroori" }: { shop?: M
             <li><Link href="/about" className="transition-colors hover:text-white">About</Link></li>
             <li><Link href="/account" className="transition-colors hover:text-white">Your account</Link></li>
           </ul>
-          {dashboard && <a href={dashboard} className="transition-colors hover:text-white">Team</a>}
         </div>
       </div>
     </footer>

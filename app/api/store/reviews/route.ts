@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { createAdminClient } from "@/lib/server/admin";
+import { findOrder } from "@/lib/server/own-order";
+import { TOO_MANY, proofRate } from "@/lib/server/rate-limit";
 import { storeSlug } from "@/lib/server/store-catalog";
+import { sentence } from "@/lib/store/checks";
 import { notReady } from "@/lib/store/content";
 
 const bodySchema = z.object({
@@ -24,19 +27,28 @@ export async function POST(request: Request) {
   }
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) return NextResponse.json({ error: "Fill in your name, a star rating, your order number and phone." }, { status: 400 });
+  const rate = await proofRate(request, parsed.data.phone);
+  if (!rate.allowed) return NextResponse.json({ error: TOO_MANY }, { status: 429 });
+  const found = await findOrder(parsed.data.number, parsed.data.phone);
+  if (found) {
+    await rate.matched();
+    // A review is about the thing in hand. A cash on delivery order is marked paid once the rider has been paid.
+    if (found.status !== "delivered" && found.status !== "returned" && !found.paid) {
+      return NextResponse.json({ error: "You can review this once your order has arrived." }, { status: 400 });
+    }
+  }
   const { error } = await createAdminClient().rpc("submit_store_review", {
     p_store: await storeSlug(),
     p_code: parsed.data.code,
-    p_number: parsed.data.number,
-    p_phone: parsed.data.phone,
+    p_number: found?.number ?? parsed.data.number,
+    p_phone: found?.phone ?? parsed.data.phone,
     p_rating: parsed.data.rating,
     p_body: parsed.data.body,
     p_name: parsed.data.name,
   });
   if (error) {
     if (notReady(error)) return NextResponse.json({ error: "Reviews are not available yet." }, { status: 400 });
-    const text = error.message.trim();
-    return NextResponse.json({ error: error.code === "P0001" && text ? `${text[0].toUpperCase()}${text.slice(1)}.` : "Could not save the review. Try again." }, { status: 400 });
+    return NextResponse.json({ error: error.code === "P0001" ? sentence(error.message) : "Could not save the review. Try again." }, { status: 400 });
   }
   return NextResponse.json({ ok: true });
 }

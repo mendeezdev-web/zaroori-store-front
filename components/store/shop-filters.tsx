@@ -16,6 +16,7 @@ import type { StoreCategory } from "@/lib/server/store-catalog";
 
 const SORTS = [
   { id: "name", label: "Name" },
+  { id: "newest", label: "Newest" },
   { id: "price-asc", label: "Price, low to high" },
   { id: "price-desc", label: "Price, high to low" },
 ] as const;

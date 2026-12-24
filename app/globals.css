@@ -526,3 +526,10 @@ html[data-style="blush"] .text-link {
     animation: none;
   }
 }
+
+/* The Urdu button sits above the blush shop's bottom menu on a phone, not on top of it. */
+@media (max-width: 767px) {
+  html[data-style="blush"] button[data-keep-language] {
+    bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  }
+}

@@ -14,14 +14,14 @@ export default async function ReturnsPage() {
   return (
     <ReadingPage
       eyebrow="Returns"
-      title="Tell us on the phone you left."
-      lede="There is no return form. Use the phone number on the order."
+      title="Ask from the order page."
+      lede="Look your order up with its number and the phone on it."
     >
       <div className={PROSE}>
-        <p>Before the order is packed, ask us to cancel it. The pieces go back on the shelf.</p>
-        <p>If a piece arrives wrong or damaged, say so within 7 days of delivery, with the order number. We replace the piece or return what you paid.</p>
+        <p>Before the order is packed, <Link href="/contact" className="text-link text-brand-ink">ask us to cancel it</Link>. The pieces go back on the shelf.</p>
+        <p>If a piece arrives wrong or damaged, say so within 7 days of delivery. We replace the piece or return what you paid.</p>
         <p>
-          The number and the phone go on the <Link href="/order" className="text-link text-brand-ink">order page</Link>.
+          Once your order has been sent, the <Link href="/order" className="text-link text-brand-ink">order page</Link> has an &quot;Ask for a return&quot; link. Pick the pieces, say what is wrong, and choose a refund or a replacement. We then contact you on your phone.
         </p>
       </div>
     </ReadingPage>

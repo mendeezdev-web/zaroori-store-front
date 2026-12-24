@@ -24,7 +24,7 @@ export function QuickAdd({ code, name, price }: Item) {
 
   const add = () => {
     addToCart(code, 1);
-    trackPixel("AddToCart", { value: price });
+    trackPixel("AddToCart", { value: price, codes: [code] });
     setAdded(true);
     if (reset.current) clearTimeout(reset.current);
     reset.current = setTimeout(() => setAdded(false), 1600);
@@ -35,7 +35,7 @@ export function QuickAdd({ code, name, price }: Item) {
     if (going) return;
     setGoing(true);
     addToCart(code, 1);
-    trackPixel("AddToCart", { value: price });
+    trackPixel("AddToCart", { value: price, codes: [code] });
     router.push("/checkout");
   };
 

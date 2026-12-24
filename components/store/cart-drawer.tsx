@@ -6,23 +6,25 @@ import { usePathname } from "next/navigation";
 import { ShoppingBag, Trash2 } from "lucide-react";
 
 import { AltPrice } from "@/components/store/currency";
+import { DeliveryNote } from "@/components/store/delivery-note";
 import { Price } from "@/components/store/price";
 import { ProductThumb } from "@/components/store/product-card";
 import { QtyStepper } from "@/components/store/qty-stepper";
 import { useCartRows } from "@/components/store/use-cart";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { setQty, subscribeCartOpen } from "@/lib/store/cart";
+import type { DeliveryTerms } from "@/lib/server/store-catalog";
+import { setQty, stockProblem, subscribeCartOpen } from "@/lib/store/cart";
 import { rupees } from "@/lib/store/money";
 import { cn } from "@/lib/utils";
 
 /** The cart, sliding in from the side so a shopper can add a piece and keep browsing. */
-export function CartDrawer() {
+export function CartDrawer({ delivery }: { delivery: DeliveryTerms | null }) {
   const [open, setOpen] = useState(false);
   const [used, setUsed] = useState(false);
   const pathname = usePathname();
-  const { count, rows, total, ready } = useCartRows(used);
+  const { count, rows, total, ready, failed, retry } = useCartRows(used);
 
   useEffect(() => subscribeCartOpen(() => { setUsed(true); setOpen(true); }), []);
   // Following a link inside the panel closes it.
@@ -65,8 +67,9 @@ export function CartDrawer() {
                         <Trash2 className="size-4" />
                       </button>
                     </div>
+                    {product && stockProblem(product.stock_qty, line.qty) && <p role="alert" className="mt-1 text-xs text-destructive">{stockProblem(product.stock_qty, line.qty)}</p>}
                     <div className="mt-auto flex items-end justify-between gap-3 pt-2">
-                      <QtyStepper size="sm" value={line.qty} min={0} onChange={(next) => setQty(line.code, next)} />
+                      <QtyStepper size="sm" value={line.qty} min={0} max={product?.stock_qty} onChange={(next) => setQty(line.code, next)} />
                       {product && <Price amount={product.sell_price * line.qty} compare={product.compare_at != null ? product.compare_at * line.qty : null} className="text-sm tabular-nums" />}
                     </div>
                   </div>
@@ -79,7 +82,13 @@ export function CartDrawer() {
                 <span className="font-serif text-2xl tracking-tight tabular-nums">{ready ? rupees(total) : "—"}</span>
               </div>
               {ready && <AltPrice amount={total} className="block text-right text-xs text-muted-foreground" />}
-              <p className="mt-1 text-xs text-muted-foreground">Delivery is worked out at checkout.</p>
+              <DeliveryNote delivery={delivery} total={total} className="mt-1 text-xs text-muted-foreground" />
+              {failed && (
+                <div role="alert" className="mt-2 flex items-center justify-between gap-3 text-xs text-destructive">
+                  <span>Could not load the prices.</span>
+                  <Button type="button" variant="outline" size="sm" onClick={retry}>Try again</Button>
+                </div>
+              )}
               <Link href="/checkout" className={cn(buttonVariants({ variant: "brand", size: "lg" }), "mt-4 w-full")}>Checkout</Link>
               <Link href="/cart" className={cn(buttonVariants({ variant: "ghost" }), "mt-1.5 w-full")}>View cart</Link>
             </div>

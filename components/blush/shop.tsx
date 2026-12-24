@@ -6,12 +6,13 @@ import { BlushGrid } from "@/components/blush/card";
 import { BlushSort } from "@/components/blush/sort";
 import { FreeDeliveryBar } from "@/components/store/free-delivery-bar";
 import { ShopFilters } from "@/components/store/shop-filters";
+import { ShopDown } from "@/components/store/shop-down";
 import { deliveryTerms, listStoreCategories, listStoreProducts, type StoreProduct } from "@/lib/server/store-catalog";
 import { deptOf, deptOrder, PRICE_BANDS } from "@/lib/store/blush";
 import { cn } from "@/lib/utils";
 
 const PER_PAGE = 24;
-const SORTS = new Set(["name", "price-asc", "price-desc"]);
+const SORTS = new Set(["name", "newest", "price-asc", "price-desc"]);
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -59,7 +60,7 @@ export async function BlushShop({ params }: { params: Params }) {
       listStoreCategories(),
     ]);
   } catch (err) {
-    return <p className="mx-auto max-w-xl px-5 py-20 text-sm">{err instanceof Error ? err.message : "Could not load the shop"}.</p>;
+    return <ShopDown reason={err} />;
   }
   const delivery = await deliveryTerms();
 

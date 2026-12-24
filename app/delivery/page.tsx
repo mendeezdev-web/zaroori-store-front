@@ -9,7 +9,7 @@ export const metadata = { title: "Delivery" };
 
 const STEPS = [
   { n: "01", title: "You choose", body: "Pick from the range. The cart keeps the pieces in this browser until you check out." },
-  { n: "02", title: "You pay", body: "Checkout asks for a name, a phone number, and an address. You pay in cash when the order arrives." },
+  { n: "02", title: "You order", body: "Checkout asks for a name, a phone number, and an address. Nothing is paid now: you pay in cash when the order arrives." },
   { n: "03", title: "We pack", body: "We pack as soon as the order comes in. Cash is collected by the rider. We use the phone number on the order if we need to reach you." },
 ];
 

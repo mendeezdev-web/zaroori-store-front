@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
+import { Photo } from "@/components/store/photo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -23,8 +24,9 @@ export function ProductGallery({ name, photos, sale, badge, note }: { name: stri
           {note && <Badge variant="ink" className="h-6 px-2.5">{note}</Badge>}
           {sale && <Badge variant="sale" className="h-6 px-2.5">{badge ?? "Sale"}</Badge>}
         </span>
-        {/* Signed store photo. next/image would need a remote pattern for every Supabase host. */}
-        <img key={current} src={current} alt={`${name}, photo ${at + 1} of ${photos.length}`} className="size-full animate-in object-contain duration-300 fade-in-0" />
+        <span className="relative block size-full">
+          <Photo key={current} src={current} alt={`${name}, photo ${at + 1} of ${photos.length}`} sizes="(min-width: 768px) 50vw, 100vw" eager className="animate-in object-contain duration-300 fade-in-0" />
+        </span>
         <Button type="button" variant="outline" size="icon" aria-label="Previous photo" className={cn(arrow, "left-3")} onClick={() => step(-1)}>
           <ChevronLeft className="size-5" />
         </Button>
@@ -43,7 +45,9 @@ export function ProductGallery({ name, photos, sale, badge, note }: { name: stri
               onClick={() => setIndex(i)}
               className={cn("block size-[4.5rem] overflow-hidden rounded-xl border bg-white p-1 transition outline-none focus-visible:ring-3 focus-visible:ring-ring/30", i === at ? "border-2 border-brand-ink" : "border-brand-ink/10 hover:border-brand-ink/40")}
             >
-              <img src={photo} alt="" className="size-full object-cover" />
+              <span className="relative block size-full">
+                <Photo src={photo} alt="" sizes="72px" className="object-cover" />
+              </span>
             </button>
           </li>
         ))}

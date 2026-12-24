@@ -7,7 +7,8 @@ export async function GET() {
     const categories = await listStoreCategories();
     return NextResponse.json({ categories }, { headers: { "Cache-Control": "public, max-age=30" } });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Could not load categories";
-    return NextResponse.json({ error: message }, { status: 500, headers: { "Cache-Control": "private, no-store" } });
+    // The reason goes to the server log. A shopper is not shown database messages.
+    console.error(err);
+    return NextResponse.json({ error: "Could not load categories" }, { status: 500, headers: { "Cache-Control": "private, no-store" } });
   }
 }

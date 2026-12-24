@@ -4,8 +4,11 @@ import { z } from "zod";
 import { currentAccount, endSession, hashPassword, newToken, phoneKey, startSession, tokenHash, verifyPassword } from "@/lib/server/account";
 import { createAdminClient } from "@/lib/server/admin";
 import { emailReady, sendEmail } from "@/lib/server/email";
+import { findOrder } from "@/lib/server/own-order";
+import { HOUR, TOO_MANY, clientAddress, giveBackRate, proofRate, takeRate } from "@/lib/server/rate-limit";
 import { currentStoreId, storefront } from "@/lib/server/store-catalog";
 import { siteOrigin } from "@/lib/server/which-store";
+import { NAME_HELP, PHONE_HELP, badName, pkMobile } from "@/lib/store/checks";
 import { notReady } from "@/lib/store/content";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -29,6 +32,9 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("wishlist"), code: z.string().trim().min(1).max(40), on: z.boolean() }),
   z.object({ action: z.literal("claim"), number: z.string().trim().min(4).max(40), phone }),
 ]);
+
+/** The key a sign-in or a reset looks an account up by. */
+const keyOf = (typed: string) => phoneKey(pkMobile(typed) ?? typed);
 
 const LOCK_AFTER = 5;
 const LOCK_MINUTES = 15;
@@ -70,15 +76,17 @@ export async function POST(request: Request) {
 
   try {
     if (input.action === "register") {
-      const key = phoneKey(input.phone);
-      if (key.length < 6) return fail("Enter your phone number.");
+      const mobile = pkMobile(input.phone);
+      if (!mobile) return fail(PHONE_HELP);
+      if (badName(input.name)) return fail(NAME_HELP);
+      if (!(await takeRate("register-ip", clientAddress(request), 15, HOUR))) return fail(TOO_MANY, 429);
       const { data, error } = await admin
         .from("customer_accounts")
-        .insert({ store_id: storeId, phone_key: key, phone: input.phone, name: input.name, email: input.email ? input.email.toLowerCase() : null, password_hash: await hashPassword(input.password) })
+        .insert({ store_id: storeId, phone_key: mobile, phone: mobile, name: input.name, email: input.email ? input.email.toLowerCase() : null, password_hash: await hashPassword(input.password) })
         .select("id")
         .single();
       if (error) {
-        if (error.code === "23505") return fail("There is already an account for that phone number. Sign in instead.");
+        if (error.code === "23505") return fail("There is already an account for that phone number. Sign in instead. If you did not make it, contact us.");
         return fail(notReady(error) ? "Accounts are not available yet." : "Could not make the account. Try again.", notReady(error) ? 503 : 400);
       }
       await startSession(data.id as string);
@@ -86,7 +94,10 @@ export async function POST(request: Request) {
     }
 
     if (input.action === "login") {
-      const { data: account, error } = await admin.from("customer_accounts").select("id, password_hash, failed_logins, locked_until").eq("store_id", storeId).eq("phone_key", phoneKey(input.phone)).maybeSingle();
+      // The lock below protects one account. This one stops one connection trying many accounts.
+      const address = clientAddress(request);
+      if (!(await takeRate("login-ip", address, 30, HOUR))) return fail(TOO_MANY, 429);
+      const { data: account, error } = await admin.from("customer_accounts").select("id, password_hash, failed_logins, locked_until").eq("store_id", storeId).eq("phone_key", keyOf(input.phone)).maybeSingle();
       if (error) return fail(notReady(error) ? "Accounts are not available yet." : "Could not sign in. Try again.", notReady(error) ? 503 : 400);
       // The same answer whether the phone is unknown or the password is wrong, so this cannot be used to find out who has an account.
       const wrong = "That phone number and password do not match.";
@@ -103,6 +114,7 @@ export async function POST(request: Request) {
           .eq("id", account.id);
         return fail(wrong, 401);
       }
+      await giveBackRate("login-ip", address);
       await admin.from("customer_accounts").update({ failed_logins: 0, locked_until: null, last_login_at: new Date().toISOString() }).eq("id", account.id);
       await startSession(account.id as string);
       return ok();
@@ -117,7 +129,10 @@ export async function POST(request: Request) {
       // Always the same answer, so this cannot be used to find out who has an account.
       const answer = ok({ message: "If that phone has an account with an email address, we have sent a link to it. The link works for one hour." });
       if (!emailReady()) return fail("Password reset by email is not set up for this shop. Contact us and we will help.");
-      const { data: account } = await admin.from("customer_accounts").select("id, name, email").eq("store_id", storeId).eq("phone_key", phoneKey(input.phone)).maybeSingle();
+      if (!(await takeRate("reset-ip", clientAddress(request), 15, HOUR))) return fail(TOO_MANY, 429);
+      // Past the limit for one phone the answer stays the same and nothing is sent, so nobody's inbox can be flooded.
+      if (!(await takeRate("reset-phone", keyOf(input.phone), 3, HOUR))) return answer;
+      const { data: account } = await admin.from("customer_accounts").select("id, name, email").eq("store_id", storeId).eq("phone_key", keyOf(input.phone)).maybeSingle();
       if (!account?.email) return answer;
       const token = newToken();
       const saved = await admin.from("customer_resets").insert({ token_hash: tokenHash(token), account_id: account.id, expires_at: new Date(Date.now() + 3_600_000).toISOString() });
@@ -149,6 +164,7 @@ export async function POST(request: Request) {
     if (!account) return fail("Sign in first.", 401);
 
     if (input.action === "profile") {
+      if (badName(input.name)) return fail(NAME_HELP);
       const { error } = await admin.from("customer_accounts").update({ name: input.name, email: input.email ? input.email.toLowerCase() : null }).eq("id", account.id);
       return error ? fail("Could not save. Try again.") : ok();
     }
@@ -165,7 +181,10 @@ export async function POST(request: Request) {
     if (input.action === "address-add") {
       const { count } = await admin.from("customer_addresses").select("id", { count: "exact", head: true }).eq("account_id", account.id);
       if ((count ?? 0) >= 10) return fail("You can keep 10 addresses. Remove one first.");
-      const { error } = await admin.from("customer_addresses").insert({ account_id: account.id, label: input.label, name: input.name, phone: input.phone, address: input.address, city: input.city || null });
+      const mobile = pkMobile(input.phone);
+      if (!mobile) return fail(PHONE_HELP);
+      if (badName(input.name)) return fail(NAME_HELP);
+      const { error } = await admin.from("customer_addresses").insert({ account_id: account.id, label: input.label, name: input.name, phone: mobile, address: input.address, city: input.city || null });
       return error ? fail("Could not save the address. Try again.") : ok();
     }
 
@@ -184,10 +203,13 @@ export async function POST(request: Request) {
     }
 
     // claim: add an older order to this account, proved the same way as the order page: its number and the phone on it.
-    const digits = input.phone.replace(/[^0-9]/g, "");
-    const { data: found } = await admin.from("orders").select("id, phone, customer_account_id").eq("store_id", storeId).ilike("number", input.number.replace(/[%_\\]/g, "")).maybeSingle();
-    if (!found || digits.length < 6 || String(found.phone).replace(/[^0-9]/g, "") !== digits) return fail("No order with that number and phone.", 404);
-    if (found.customer_account_id && found.customer_account_id !== account.id) return fail("That order is already in another account.");
+    const rate = await proofRate(request, input.phone);
+    if (!rate.allowed) return fail(TOO_MANY, 429);
+    const found = await findOrder(input.number, input.phone);
+    if (found === undefined) return fail("Could not add the order. Try again.");
+    if (!found) return fail("No order with that number and phone.", 404);
+    await rate.matched();
+    if (found.accountId && found.accountId !== account.id) return fail("That order is already in another account.");
     const { error } = await admin.from("orders").update({ customer_account_id: account.id }).eq("id", found.id);
     return error ? fail("Could not add the order. Try again.") : ok();
   } catch {

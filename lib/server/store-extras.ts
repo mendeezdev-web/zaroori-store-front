@@ -3,8 +3,7 @@ import "server-only";
 import { cache } from "react";
 
 import { createAdminClient } from "@/lib/server/admin";
-import { currentStoreId, storeSlug } from "@/lib/server/store-catalog";
-import { SKU_PHOTO_BUCKET } from "@/lib/sku-photo";
+import { currentStoreId, photoUrls, storeSlug } from "@/lib/server/store-catalog";
 import { readHome, readPixels, readTheme, type HomeConfig, type Pixels, type StoreStyle, type Theme } from "@/lib/store/extras";
 
 export type StoreExtras = { home: HomeConfig; theme: Theme; pixels: Pixels; instructions: Record<string, string> };
@@ -56,13 +55,8 @@ export const productExtras = cache(async (code: string): Promise<ProductExtras> 
     const { data, error } = await admin.from("skus").select("id, description, seo_title, seo_description").eq("code", code).maybeSingle();
     if (error || !data) return empty;
     const { data: rows } = await admin.from("sku_photos").select("path").eq("sku_id", data.id).order("position");
-    let photos: string[] = [];
-    const paths = (rows ?? []).map((row) => row.path as string);
-    if (paths.length > 0) {
-      const { data: signed } = await admin.storage.from(SKU_PHOTO_BUCKET).createSignedUrls(paths, 60 * 60);
-      const byPath = new Map((signed ?? []).map((item) => [item.path, item.signedUrl]));
-      photos = paths.flatMap((path) => byPath.get(path) ?? []);
-    }
+    const urls = photoUrls((rows ?? []).map((row) => row.path as string));
+    const photos = Object.values(urls);
     return {
       description: (data.description as string | null)?.trim() || null,
       seoTitle: (data.seo_title as string | null)?.trim() || null,

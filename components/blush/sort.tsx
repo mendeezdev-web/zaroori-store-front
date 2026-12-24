@@ -5,6 +5,7 @@ import { ChevronDown } from "lucide-react";
 
 const OPTIONS = [
   { id: "", label: "Featured" },
+  { id: "newest", label: "Newest" },
   { id: "price-asc", label: "Price: low to high" },
   { id: "price-desc", label: "Price: high to low" },
   { id: "name", label: "Name: A to Z" },

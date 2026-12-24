@@ -11,7 +11,8 @@ export async function GET(_request: Request, ctx: { params: Promise<{ code: stri
     if (!product) return NextResponse.json({ error: "Not listed" }, { status: 404, headers });
     return NextResponse.json({ product }, { headers });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Could not load the product";
-    return NextResponse.json({ error: message }, { status: 500, headers: { "Cache-Control": "private, no-store" } });
+    // The reason goes to the server log. A shopper is not shown database messages.
+    console.error(err);
+    return NextResponse.json({ error: "Could not load the product" }, { status: 500, headers: { "Cache-Control": "private, no-store" } });
   }
 }

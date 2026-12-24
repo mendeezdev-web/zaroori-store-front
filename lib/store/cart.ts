@@ -3,6 +3,12 @@ export type CartLine = { code: string; qty: number };
 const KEY = "zaroori-cart";
 const NOTE_KEY = "zaroori-note";
 
+/** Why this line cannot be ordered as it stands, or null when it can. */
+export function stockProblem(stock: number, qty: number): string | null {
+  if (stock < 1) return "Sold out. Remove it to order.";
+  return qty > stock ? `Only ${stock} left. Lower the number.` : null;
+}
+
 export function readCart(): CartLine[] {
   if (typeof window === "undefined") return [];
   try {

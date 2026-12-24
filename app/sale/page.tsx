@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { EmptyState, PageIntro } from "@/components/store/page-intro";
 import { StyledGrid } from "@/components/blush/card";
+import { ShopDown } from "@/components/store/shop-down";
 import { listLiveSales, listStoreProducts } from "@/lib/server/store-catalog";
 
 export const metadata = { title: "Sale" };
@@ -13,8 +14,7 @@ export default async function SaleIndexPage() {
   try {
     [sales, products] = await Promise.all([listLiveSales(), listStoreProducts()]);
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Could not load sales";
-    return <p className="store-wrap py-20 text-sm">{message}</p>;
+    return <ShopDown reason={err} />;
   }
 
   const discounted = products.filter((product) => product.compare_at != null);

@@ -1,3 +1,5 @@
+import { trackPixel } from "@/lib/store/pixels";
+
 // Orders placed with no connection wait here and are sent, once each, when the phone is back online.
 const KEY = "zaroori-pending-orders";
 
@@ -43,9 +45,14 @@ export async function flushPending(): Promise<{ sent: string[]; refused: number 
     for (const order of readPending()) {
       try {
         const res = await fetch("/api/store/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(order.payload) });
-        const body = (await res.json().catch(() => ({}))) as { number?: string };
-        if (res.ok && body.number) result.sent.push(body.number);
-        else if (res.status >= 500) continue;
+        const body = (await res.json().catch(() => ({}))) as { number?: string; total?: number };
+        if (res.ok && body.number) {
+          result.sent.push(body.number);
+          const items = (order.payload.items ?? []) as { code: string }[];
+          trackPixel("Purchase", { value: body.total == null ? undefined : Number(body.total), id: body.number, codes: items.map((item) => item.code) });
+        }
+        // Busy or limited: not a refusal, so it waits for the next try.
+        else if (res.status >= 500 || res.status === 429) continue;
         else result.refused += 1;
         write(readPending().filter((o) => o.id !== order.id));
       } catch {

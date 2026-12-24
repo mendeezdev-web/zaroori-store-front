@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { createAdminClient } from "@/lib/server/admin";
+import { HOUR, TOO_MANY, clientAddress, takeRate } from "@/lib/server/rate-limit";
 import { storeSlug } from "@/lib/server/store-catalog";
 import { notReady } from "@/lib/store/content";
 
@@ -25,6 +26,8 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: "Fill in your name, a phone number and a message of up to 2,000 characters." }, { status: 400 });
   // Tell the robot it worked, and keep nothing.
   if (parsed.data.website) return NextResponse.json({ ok: true });
+  // The database caps messages per phone, but a robot can make up phones.
+  if (!(await takeRate("contact-ip", clientAddress(request), 10, HOUR))) return NextResponse.json({ error: TOO_MANY }, { status: 429 });
   const { error } = await createAdminClient().rpc("submit_store_message", {
     p_store: await storeSlug(),
     p_name: parsed.data.name,

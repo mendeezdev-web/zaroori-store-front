@@ -4,18 +4,20 @@ import Link from "next/link";
 import { ArrowRight, ShoppingBag, Trash2 } from "lucide-react";
 
 import { AltPrice } from "@/components/store/currency";
+import { DeliveryNote } from "@/components/store/delivery-note";
 import { Price } from "@/components/store/price";
 import { ProductThumb } from "@/components/store/product-card";
 import { QtyStepper } from "@/components/store/qty-stepper";
 import { useCartRows } from "@/components/store/use-cart";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { setQty } from "@/lib/store/cart";
+import type { DeliveryTerms } from "@/lib/server/store-catalog";
+import { setQty, stockProblem } from "@/lib/store/cart";
 import { rupees } from "@/lib/store/money";
 import { cn } from "@/lib/utils";
 
-export function CartView() {
-  const { count, lines, rows, total, ready } = useCartRows();
+export function CartView({ delivery }: { delivery: DeliveryTerms | null }) {
+  const { count, lines, rows, total, ready, failed, retry } = useCartRows();
 
   if (ready && lines.length === 0) {
     return (
@@ -36,6 +38,12 @@ export function CartView() {
         <h1 className="font-serif text-4xl tracking-tight md:text-5xl">Cart</h1>
         {count > 0 && <p className="pb-1 text-sm text-brand-ink/55 tabular-nums">{count === 1 ? "1 piece" : `${count} pieces`}</p>}
       </div>
+      {failed && (
+        <div role="alert" className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl bg-destructive/8 px-4 py-3 text-sm text-destructive">
+          <span>Could not load the prices. Check your connection.</span>
+          <Button type="button" variant="outline" size="sm" onClick={retry}>Try again</Button>
+        </div>
+      )}
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-14">
         <ul className="divide-y divide-brand-ink/8">
           {rows.map(({ line, product }) => (
@@ -63,8 +71,9 @@ export function CartView() {
                     <Trash2 className="size-4" />
                   </button>
                 </div>
+                {product && stockProblem(product.stock_qty, line.qty) && <p role="alert" className="mt-1 text-sm text-destructive">{stockProblem(product.stock_qty, line.qty)}</p>}
                 <div className="mt-auto flex items-end justify-between gap-3 pt-3">
-                  <QtyStepper value={line.qty} min={0} onChange={(next) => setQty(line.code, next)} />
+                  <QtyStepper value={line.qty} min={0} max={product?.stock_qty} onChange={(next) => setQty(line.code, next)} />
                   <p className="text-right font-medium tabular-nums">{product ? <Price amount={product.sell_price * line.qty} compare={product.compare_at != null ? product.compare_at * line.qty : null} /> : ""}</p>
                 </div>
               </div>
@@ -75,7 +84,8 @@ export function CartView() {
           <p className="eyebrow">Total</p>
           <p className="mt-2 font-serif text-4xl tracking-tight tabular-nums">{ready ? rupees(total) : "—"}</p>
           {ready && <AltPrice amount={total} className="mt-1 block text-sm text-brand-ink/50" />}
-          <p className="mt-2 text-sm text-brand-ink/55">You pay before we pack it.</p>
+          <p className="mt-2 text-sm text-brand-ink/55">You pay the rider in cash when it arrives.</p>
+          <DeliveryNote delivery={delivery} total={total} className="mt-1 text-sm text-brand-ink/55" />
           <Link href="/checkout" className={cn(buttonVariants({ variant: "brand", size: "lg" }), "mt-6 w-full")}>
             Checkout
             <ArrowRight aria-hidden className="rtl:rotate-180" />

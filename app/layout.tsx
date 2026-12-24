@@ -11,7 +11,7 @@ import { StoreHeader } from "@/components/store/store-header";
 import { Pixels } from "@/components/store/pixels";
 import { OfflineSync } from "@/components/store/offline-sync";
 import { VisitBeacon } from "@/components/store/visit-beacon";
-import { listStoreProducts, storefront } from "@/lib/server/store-catalog";
+import { deliveryTerms, listStoreProducts, storefront } from "@/lib/server/store-catalog";
 import { defaultNav } from "@/lib/store/nav";
 import { storeDetails, storeMenus } from "@/lib/server/store-content";
 import { CurrencyProvider } from "@/components/store/currency";
@@ -70,6 +70,8 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(await siteOrigin()),
     title: details.seoTitle ?? (shop.name ? { default: shop.name, template: `%s · ${shop.name}` } : "Store not found"),
     description: details.seoDescription ?? shop.announcement,
+    // The picture shown when a link to the site is shared. A product page shows the product instead.
+    openGraph: { siteName: shop.name, type: "website", images: ["/landing/hero-home.jpg"] },
     ...(style === "blush" ? { icons: { icon: [{ url: "/icons/blush-48.png", sizes: "48x48", type: "image/png" }, { url: "/icons/blush-192.png", sizes: "192x192", type: "image/png" }], apple: "/icons/blush-apple.png" } } : {}),
   };
 }
@@ -87,7 +89,7 @@ export async function generateViewport(): Promise<Viewport> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [shop, menus, details, extras, currency] = await Promise.all([storefront(), storeMenus(), storeDetails(), storeExtras(), secondCurrency()]);
+  const [shop, menus, details, extras, currency, delivery] = await Promise.all([storefront(), storeMenus(), storeDetails(), storeExtras(), secondCurrency(), deliveryTerms()]);
   // Colours set in the dashboard replace the built-in ones. Each is a checked #rrggbb value.
   const style = await storeStyle();
   const blush = style === "blush";
@@ -141,7 +143,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <StoreFooter name={shop.name} shop={menus.footer.length > 0 ? menus.footer : menus.main.length > 0 ? menus.main : defaultNav(products)} contact={contact} />
             )}
           </div>
-          <CartDrawer />
+          <CartDrawer delivery={delivery} />
           {blush && <BlushBottomNav />}
         </CurrencyProvider>
         <Toaster />

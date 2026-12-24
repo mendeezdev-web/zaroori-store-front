@@ -3,6 +3,8 @@ import Link from "next/link";
 
 import { BlushCategories } from "@/components/blush/categories";
 import { EmptyState, PageIntro } from "@/components/store/page-intro";
+import { Photo } from "@/components/store/photo";
+import { ShopDown } from "@/components/store/shop-down";
 import { listStoreCategories, listStoreProducts } from "@/lib/server/store-catalog";
 import { storeStyle } from "@/lib/server/store-extras";
 import { CATEGORY_PHOTO } from "@/lib/store/category-photos";
@@ -16,8 +18,7 @@ export default async function CategoriesPage() {
   try {
     [categories, products] = await Promise.all([listStoreCategories(), listStoreProducts()]);
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Could not load categories";
-    return <p className="mx-auto max-w-xl px-5 py-20 text-sm">{message}. Run the store migration, then refresh.</p>;
+    return <ShopDown reason={err} />;
   }
 
   if ((await storeStyle()) === "blush") {
@@ -48,7 +49,7 @@ export default async function CategoriesPage() {
                 href={shopHref({ category: category.name })}
                 className="group relative block aspect-[4/5] overflow-hidden rounded-3xl bg-brand-ink/20 ring-1 ring-brand-ink/8 outline-none focus-visible:ring-3 focus-visible:ring-ring/25 sm:aspect-[3/4]"
               >
-                {photo && <img src={photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover transition duration-700 ease-out group-hover:scale-105" />}
+                {photo && <Photo src={photo} alt="" sizes="(min-width: 1024px) 25vw, 50vw" className="object-cover transition duration-700 ease-out group-hover:scale-105" />}
                 <span className="absolute inset-0 bg-gradient-to-t from-brand-ink/80 via-brand-ink/15 to-transparent" />
                 <span className="absolute inset-x-0 bottom-0 flex flex-col p-4 text-white sm:p-6">
                   <span className="font-serif text-2xl leading-tight tracking-tight break-words sm:text-3xl">{category.name}</span>

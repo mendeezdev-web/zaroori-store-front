@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Banknote, RefreshCw, Tag, Truck, Wallet, Warehouse } from "lucide-react";
 
 import { Price } from "@/components/store/price";
+import { Photo } from "@/components/store/photo";
 import { ProductCard, ProductGrid, ProductMedia } from "@/components/store/product-card";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
@@ -96,8 +97,11 @@ const NOTES = [
 function PhotoTile({ product, className }: { product: StoreProduct; className?: string }) {
   return (
     <Link href={`/shop/${encodeURIComponent(product.code)}`} aria-label={product.name} className={cn("block aspect-square overflow-hidden rounded-2xl bg-white p-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/30", className)}>
-      {/* Signed store photo. next/image would need a remote pattern for every Supabase host. */}
-      {product.image_url && <img src={product.image_url} alt="" loading="lazy" className="size-full object-cover transition duration-500 hover:scale-[1.04]" />}
+      {product.image_url && (
+        <span className="relative block size-full">
+          <Photo src={product.image_url} alt="" sizes="(min-width: 768px) 17vw, 33vw" className="object-cover transition duration-500 hover:scale-[1.04]" />
+        </span>
+      )}
     </Link>
   );
 }
@@ -296,7 +300,7 @@ export function HomeLanding({ products, categories, sales, home, collection, del
                 >
                   <Card className={cn("flex h-full flex-col rounded-2xl p-3.5 ring-0 transition-transform group-hover:-translate-y-0.5", set && "bg-brand-yellow")} style={set ? undefined : { background: toneOf(category.name) }}>
                   <span className="block size-13 overflow-hidden rounded-lg bg-white p-1">
-                    {photo && <img src={photo} alt="" loading="lazy" className="size-full object-cover" />}
+                    {photo && <span className="relative block size-full"><Photo src={photo} alt="" sizes="64px" className="object-cover" /></span>}
                   </span>
                   <span className="mt-3 flex items-start justify-between gap-2">
                     <span className="text-sm leading-snug font-extrabold">{category.name}</span>
@@ -374,7 +378,7 @@ export function HomeLanding({ products, categories, sales, home, collection, del
           <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-4 md:mt-8 md:grid-cols-4 lg:grid-cols-5 min-[2200px]:grid-cols-7">
             {/* The department's own tile leads the row, so a department with two products still fills it. */}
             <Link href={shopHref({ category: category.name })} className="group relative isolate col-span-2 flex min-h-36 flex-col justify-end overflow-hidden rounded-[1.25rem] bg-brand-ink p-5 text-white outline-none focus-visible:ring-3 focus-visible:ring-ring/30 md:col-span-1 md:min-h-0">
-              {photo && <img src={photo} alt="" loading="lazy" className="absolute inset-0 -z-10 size-full object-cover transition duration-700 ease-out group-hover:scale-105" />}
+              {photo && <Photo src={photo} alt="" sizes="(min-width: 768px) 25vw, 100vw" className="-z-10 object-cover transition duration-700 ease-out group-hover:scale-105" />}
               <span className="absolute inset-0 -z-10 bg-gradient-to-t from-brand-ink/85 via-brand-ink/25 to-brand-ink/5" />
               <span className="text-[11px] font-medium tracking-[0.16em] text-white/70 uppercase">{category.count} products</span>
               <span className="mt-1 font-serif text-2xl leading-tight tracking-tight">{category.name}</span>
@@ -383,7 +387,7 @@ export function HomeLanding({ products, categories, sales, home, collection, del
                 <ArrowRight aria-hidden className="size-3.5 rtl:rotate-180" />
               </span>
             </Link>
-            {items.map((product) => (
+            {items.slice(0, 9).map((product) => (
               <ProductCard key={product.code} product={product} />
             ))}
           </div>
@@ -394,9 +398,9 @@ export function HomeLanding({ products, categories, sales, home, collection, del
       <section className={SECTION}>
         <SectionHead title="On the floor" href="/shop" label="Shop all" />
         {products.length === 0 ? (
-          <p className="mt-4 text-sm text-brand-ink/60">No products in the catalog yet. Add a SKU in the dashboard and it shows here.</p>
+          <p className="mt-4 text-sm text-brand-ink/60">New pieces are on the way.</p>
         ) : (
-          <ProductGrid products={products} className="mt-6 md:mt-8" />
+          <ProductGrid products={products.slice(0, 20)} className="mt-6 md:mt-8" />
         )}
       </section>
     ),

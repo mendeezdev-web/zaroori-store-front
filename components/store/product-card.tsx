@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { Photo } from "@/components/store/photo";
 import { Price } from "@/components/store/price";
 import { QuickAdd } from "@/components/store/quick-add";
 import { Badge } from "@/components/ui/badge";
@@ -38,8 +39,7 @@ export function ProductMedia({ product, className, imageClassName }: { product: 
     <div className={cn("relative overflow-hidden", tone, className)}>
       <SaleBadge product={product} className="absolute top-3 left-3 z-10" />
       {product.image_url ? (
-        // Signed store photo. next/image would need a remote pattern for every Supabase host.
-        <img src={product.image_url} alt="" loading="lazy" className={cn("absolute inset-0 size-full object-cover", imageClassName)} />
+        <Photo src={product.image_url} alt="" sizes="(min-width: 768px) 50vw, 100vw" className={cn("object-cover", imageClassName)} />
       ) : (
         <div className="absolute inset-0 flex flex-col justify-between p-4 md:p-5">
           <span className="text-[11px] font-medium tracking-[0.18em] text-brand-ink/45 uppercase">{product.category}</span>
@@ -56,7 +56,7 @@ export function ProductThumb({ product, className }: { product: Pick<StoreProduc
   return (
     <div className={cn("relative shrink-0 overflow-hidden", tone, className)}>
       {product.image_url ? (
-        <img src={product.image_url} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+        <Photo src={product.image_url} alt="" sizes="112px" className="object-cover" />
       ) : (
         <span className="absolute inset-0 grid place-items-center font-serif text-2xl text-brand-ink/25">{product.name.slice(0, 1)}</span>
       )}
@@ -91,8 +91,9 @@ export function ProductCard({ product, className, numbered = false }: { product:
         <Card className="relative aspect-square overflow-hidden rounded-2xl p-2.5 ring-brand-ink/10 transition-shadow group-hover:ring-brand-ink/35">
           <ProductBadges product={product} numbered={numbered} />
           {product.image_url ? (
-            // Signed store photo. next/image would need a remote pattern for every Supabase host.
-            <img src={product.image_url} alt="" loading="lazy" className={cn("size-full object-cover", soldOut && "opacity-60 grayscale-[0.4]")} />
+            <span className="relative block size-full">
+              <Photo src={product.image_url} alt="" sizes="(min-width: 1024px) 20vw, (min-width: 768px) 25vw, (min-width: 640px) 33vw, 50vw" className={cn("object-cover", soldOut && "opacity-60 grayscale-[0.4]")} />
+            </span>
           ) : (
             <span className={cn("grid size-full place-items-center font-serif text-5xl text-brand-ink/25", CATEGORY_TONE[product.category] ?? CATEGORY_TONE.Home)}>{product.name.slice(0, 1)}</span>
           )}

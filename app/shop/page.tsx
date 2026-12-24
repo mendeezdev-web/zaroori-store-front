@@ -6,6 +6,7 @@ import { FreeDeliveryBar } from "@/components/store/free-delivery-bar";
 import { ProductGrid } from "@/components/store/product-card";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ShopDown } from "@/components/store/shop-down";
 import { ShopFilters } from "@/components/store/shop-filters";
 import { deliveryTerms, listStoreCategories, listStoreProducts, storefront, type StoreProduct } from "@/lib/server/store-catalog";
 import { storeStyle } from "@/lib/server/store-extras";
@@ -16,7 +17,11 @@ import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Shop" };
 
-const SORTS = new Set(["name", "price-asc", "price-desc"]);
+const SORTS = new Set(["name", "newest", "price-asc", "price-desc"]);
+
+/** Cards per category on the whole-shop view, and per step in a narrowed one, so a phone does not load everything at once. */
+const PER_CATEGORY = 10;
+const PER_PAGE = 40;
 
 function one(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
@@ -47,7 +52,10 @@ function CategoryBlock({ name, products }: { name: string; products: StoreProduc
       <h3 className="flex items-baseline gap-1.5 font-serif text-xl">
         {name} <span className="font-sans text-xs font-normal tracking-normal text-brand-ink/55 tabular-nums">{products.length}</span>
       </h3>
-      <ProductGrid products={products} className="mt-4" />
+      <ProductGrid products={products.slice(0, PER_CATEGORY)} className="mt-4" />
+      {products.length > PER_CATEGORY && (
+        <Link href={shopHref({ category: name })} className="mt-4 inline-block text-sm font-bold underline decoration-[1.5px] underline-offset-4">{`See all ${products.length} in ${name}`}</Link>
+      )}
     </section>
   );
 }
@@ -78,8 +86,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
       listStoreCategories(),
     ]);
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Could not load the shop";
-    return <p className="mx-auto max-w-xl px-5 py-20 text-sm">{message}. Run the store migration, then npm run seed:market.</p>;
+    return <ShopDown reason={err} />;
   }
   const [delivery, shop] = await Promise.all([deliveryTerms(), storefront()]);
 
@@ -87,6 +94,9 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
     .filter((product) => !range || (rangeOf(product.category) === range.key && !isSetCategory(product.category)))
     .filter((product) => !best || product.rank != null);
   if (best) products.sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
+  const page = Math.min(Math.max(Math.floor(Number(one(params.page))) || 1, 1), 100);
+  const more = new URLSearchParams(Object.entries(params).flatMap(([key, value]) => (one(value) && key !== "page" ? [[key, one(value)]] : [])));
+  more.set("page", String(page + 1));
 
   const plain = everything.filter((product) => !isSetCategory(product.category));
   const steps = priceSteps(plain.map((product) => product.sell_price));
@@ -155,7 +165,14 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
           );
         })
       ) : (
-        <ProductGrid products={products} numbered={best} className="mt-10" />
+        <>
+          <ProductGrid products={products.slice(0, page * PER_PAGE)} numbered={best} className="mt-10" />
+          {products.length > page * PER_PAGE && (
+            <div className="mt-10 text-center">
+              <Link href={`/shop?${more.toString()}`} scroll={false} className={buttonVariants({ variant: "stroke" })}>Show more</Link>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

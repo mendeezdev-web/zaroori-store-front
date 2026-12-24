@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { createAdminClient } from "@/lib/server/admin";
+import { findOrder } from "@/lib/server/own-order";
+import { TOO_MANY, proofRate } from "@/lib/server/rate-limit";
 import { storeSlug } from "@/lib/server/store-catalog";
+import { sentence } from "@/lib/store/checks";
 import { notReady } from "@/lib/store/content";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -23,22 +26,10 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("repeat-status"), ...who, id: z.uuid(), status: z.enum(["active", "paused", "ended"]) }),
 ]);
 
-type Admin = ReturnType<typeof createAdminClient>;
-
-/** The store and phone key of an order, when the number and phone given both match it. Null otherwise. */
-async function ownOrder(admin: Admin, number: string, phone: string): Promise<{ storeId: string; phoneKey: string } | null> {
-  const key = await admin.rpc("phone_key", { p: phone });
-  if (key.error || typeof key.data !== "string" || key.data.length < 10) return null;
-  const { data: store } = await admin.from("stores").select("id").eq("slug", await storeSlug()).maybeSingle();
-  if (!store) return null;
-  const { data: order } = await admin.from("orders").select("id").eq("store_id", store.id).eq("phone_key", key.data).ilike("number", number.replace(/[%_\\]/g, "")).limit(1).maybeSingle();
-  return order ? { storeId: store.id as string, phoneKey: key.data } : null;
-}
-
-/** The database says what went wrong in lower case ("that order was cancelled"). Show it as a sentence. */
-function sentence(message: string): string {
-  const text = message.trim();
-  return text ? `${text[0].toUpperCase()}${text.slice(1)}${/[.!?]$/.test(text) ? "" : "."}` : "That did not work.";
+/** A repeat order the store has not confirmed yet: its first order has not reached the customer, and no repeat has been placed. */
+function waiting(row: { placed_count?: number | null; last_order?: unknown }): boolean {
+  const first = (Array.isArray(row.last_order) ? row.last_order[0] : row.last_order) as { status?: string; paid?: boolean } | null | undefined;
+  return !row.placed_count && Boolean(first) && !first?.paid && first?.status !== "delivered" && first?.status !== "returned";
 }
 
 /**
@@ -55,20 +46,31 @@ export async function POST(request: Request) {
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) return NextResponse.json({ error: "Check what you entered and try again." }, { status: 400, headers });
   const input = parsed.data;
+  // Only wrong number and phone pairs add up, so a customer looking at their own order is not slowed down.
+  const rate = await proofRate(request, input.phone);
+  if (!rate.allowed) return NextResponse.json({ error: TOO_MANY }, { status: 429, headers });
   const admin = createAdminClient();
-  const base = { p_number: input.number, p_phone: input.phone };
+  const found = await findOrder(input.number, input.phone);
+  if (found) await rate.matched();
+  // The database functions compare the digits as typed, so give them the phone as the order has it: +92 and 0 are the same phone.
+  const base = { p_number: found?.number ?? input.number, p_phone: found?.phone ?? input.phone };
 
   if (input.action === "repeats" || input.action === "repeat-status") {
     // Repeat orders for the phone on this order. Quietly empty before the sixth database update.
-    const own = await ownOrder(admin, input.number, input.phone);
-    if (!own) return NextResponse.json(input.action === "repeats" ? { repeats: [] } : { error: "That did not work. Try again." }, { status: input.action === "repeats" ? 200 : 400, headers });
+    if (!found) return NextResponse.json(input.action === "repeats" ? { repeats: [] } : { error: "That did not work. Try again." }, { status: input.action === "repeats" ? 200 : 400, headers });
+    const mine = () => admin.from("repeat_orders").select("id, items, every_days, next_on, status, placed_count, last_order:orders(status, paid)").eq("store_id", found.storeId).eq("phone_key", found.phoneKey);
     if (input.action === "repeat-status") {
-      const { data, error } = await admin.from("repeat_orders").update({ status: input.status, last_error: null }).eq("id", input.id).eq("store_id", own.storeId).eq("phone_key", own.phoneKey).neq("status", "ended").select("id");
+      if (input.status === "active") {
+        const { data: row } = await mine().eq("id", input.id).maybeSingle();
+        if (row && waiting(row)) return NextResponse.json({ error: "We confirm a new repeat order with you before it starts. We will be in touch." }, { status: 400, headers });
+      }
+      const { data, error } = await admin.from("repeat_orders").update({ status: input.status, last_error: null }).eq("id", input.id).eq("store_id", found.storeId).eq("phone_key", found.phoneKey).neq("status", "ended").select("id");
       if (error || (data ?? []).length === 0) return NextResponse.json({ error: "That did not work. Try again." }, { status: 400, headers });
       return NextResponse.json({ ok: true }, { headers });
     }
-    const { data, error } = await admin.from("repeat_orders").select("id, items, every_days, next_on, status").eq("store_id", own.storeId).eq("phone_key", own.phoneKey).neq("status", "ended").order("created_at", { ascending: false }).limit(20);
-    return NextResponse.json({ repeats: error ? [] : (data ?? []) }, { headers });
+    const { data, error } = await mine().neq("status", "ended").order("created_at", { ascending: false }).limit(20);
+    const repeats = (error ? [] : (data ?? [])).map((row) => ({ id: row.id, items: row.items, every_days: row.every_days, next_on: row.next_on, status: row.status, waiting: row.status === "paused" && waiting(row) }));
+    return NextResponse.json({ repeats }, { headers });
   }
 
   if (input.action === "downloads") {
@@ -90,6 +92,7 @@ export async function POST(request: Request) {
         ? await admin.rpc("request_store_return", { ...base, p_reason: input.reason, p_items: input.items, p_wants: input.wants })
         : await admin.rpc("lookup_customer_orders", base);
 
+  if (!result.error && !found) await rate.matched();
   if (result.error) {
     if (notReady(result.error)) return NextResponse.json({ error: "This is not available yet." }, { status: 400, headers });
     // P0001 is a message written for the customer. Anything else stays private.

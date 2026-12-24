@@ -4,6 +4,7 @@ import { Eye } from "lucide-react";
 import { ProductArt, DeptGlyph } from "@/components/blush/art";
 import { BlushAdd } from "@/components/blush/add-button";
 import { Reveal } from "@/components/blush/reveal";
+import { Photo } from "@/components/store/photo";
 import { Price } from "@/components/store/price";
 import { ProductGrid, percentOff } from "@/components/store/product-card";
 import type { StoreProduct } from "@/lib/server/store-catalog";
@@ -25,8 +26,7 @@ export function BlushCard({ product, className }: { product: StoreProduct; class
       <Link href={`/shop/${encodeURIComponent(product.code)}`} className="block rounded-[1.5rem] outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
         <div className="bl-media relative aspect-[4/5]" style={{ background: dept.tone }}>
           {product.image_url ? (
-            // Signed store photo. next/image would need a remote pattern for every Supabase host.
-            <img src={product.image_url} alt={product.name} loading="lazy" className={cn("absolute inset-0 size-full object-cover", soon && "opacity-70 saturate-[0.7]")} />
+            <Photo src={product.image_url} alt={product.name} sizes="(min-width: 1024px) 22vw, (min-width: 640px) 33vw, 50vw" className={cn("object-cover", soon && "opacity-70 saturate-[0.7]")} />
           ) : (
             <ProductArt code={product.code} category={product.category} />
           )}

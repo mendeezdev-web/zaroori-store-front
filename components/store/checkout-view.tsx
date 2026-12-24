@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { Banknote, Check, ChevronDown, MapPin, ShoppingBag, type LucideIcon } from "lucide-react";
 
-import { clearCart, readCart, readNote, type CartLine } from "@/lib/store/cart";
+import { clearCart, readCart, readNote, setQty, stockProblem } from "@/lib/store/cart";
+import { MAX_PIECES, NAME_HELP, PHONE_HELP, TOO_BIG, badName, pkMobile, waLink } from "@/lib/store/checks";
 import { Price } from "@/components/store/price";
 import { arrivedFrom, campaign } from "@/components/store/visit-beacon";
 import { accountInfo, type SavedAddress } from "@/lib/store/account-client";
@@ -12,7 +13,7 @@ import { AltPrice } from "@/components/store/currency";
 import { rupees } from "@/lib/store/money";
 import { trackPixel } from "@/lib/store/pixels";
 import { isOffline, queueOrder } from "@/lib/store/offline-orders";
-import type { StoreProduct } from "@/lib/server/store-catalog";
+import { useCartRows } from "@/components/store/use-cart";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { fieldClass } from "@/components/ui/input";
 import { ProductThumb } from "@/components/store/product-card";
@@ -44,6 +45,9 @@ const METHOD_ICON: Record<MethodId, LucideIcon> = { cod: Banknote };
 
 const CHECKOUT_KEY = "zaroori-checkout";
 
+// Used only when the browser will not keep anything (some private windows).
+let pageId: string | undefined;
+
 /** One id per started checkout, so the team sees a single unfinished checkout however often the form is saved. */
 function checkoutId(): string | undefined {
   try {
@@ -54,16 +58,52 @@ function checkoutId(): string | undefined {
     }
     return id;
   } catch {
-    return undefined;
+    try {
+      return (pageId ??= crypto.randomUUID());
+    } catch {
+      return undefined;
+    }
   }
 }
 
-export function CheckoutView() {
+function endCheckout() {
+  pageId = undefined;
+  try {
+    sessionStorage.removeItem(CHECKOUT_KEY);
+  } catch {
+    // Private browsing. Nothing was kept.
+  }
+}
+
+type Placed = { number: string; total: number | null; due: number | null; giftApplied: number; giftError: string | null; instructions: string | null; repeatDays: number | null; phone: string; whatsapp: string | null };
+
+const PLACED_KEY = "zaroori-placed";
+
+/** The confirmation is kept for this tab, so reloading the page does not lose the order number. */
+function keptPlaced(): Placed | null {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(PLACED_KEY) ?? "null") as Placed | null;
+    return kept && typeof kept.number === "string" ? kept : null;
+  } catch {
+    return null;
+  }
+}
+
+function keepPlaced(placed: Placed) {
+  try {
+    sessionStorage.setItem(PLACED_KEY, JSON.stringify(placed));
+  } catch {
+    // Private browsing. The number stays on screen.
+  }
+}
+
+/** `guardian` adds the line asking under-18s to order with a parent, for the shop that sells to them. */
+export function CheckoutView({ guardian = false }: { guardian?: boolean }) {
   const [method, setMethod] = useState<MethodId>("cod");
-  const [lines, setLines] = useState<Array<{ line: CartLine; product: StoreProduct | null }>>([]);
+  const { rows, ready, failed, retry } = useCartRows();
   const [note, setNote] = useState("");
   const [empty, setEmpty] = useState(false);
-  const [placed, setPlaced] = useState<{ number: string; total: number | null; due: number | null; giftApplied: number; giftError: string | null; instructions: string | null; repeatDays: number | null } | null>(null);
+  const [placed, setPlaced] = useState<Placed | null>(null);
   const [repeat, setRepeat] = useState("0");
   const [giftInput, setGiftInput] = useState("");
   const [gift, setGift] = useState<{ code: string; balance: number } | null>(null);
@@ -111,25 +151,41 @@ export function CheckoutView() {
   const latest = useRef(0);
 
   useEffect(() => {
-    const cart = readCart();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the basket and note live in the browser, so they can only be read after the page has loaded
     setNote(readNote());
-    if (cart.length === 0) {
-      setEmpty(true);
-      return;
-    }
-    fetch("/api/store/products?limit=1000")
-      .then((r) => r.json())
-      .then((body: { products?: StoreProduct[] }) => {
-        const byCode = new Map((body.products ?? []).map((p) => [p.code, p]));
-        setLines(cart.map((line) => ({ line, product: byCode.get(line.code) ?? null })));
-      })
-      .catch(() => setLines(cart.map((line) => ({ line, product: null }))));
+    if (readCart().length > 0) return;
+    const kept = keptPlaced();
+    if (kept) setPlaced(kept);
+    else setEmpty(true);
   }, []);
 
-  const items = lines.filter((row) => row.product).map((row) => ({ code: row.line.code, qty: row.line.qty }));
+  const items = rows.filter((row) => row.product).map((row) => ({ code: row.line.code, qty: row.line.qty }));
   const itemsKey = JSON.stringify(items);
-  const productTotal = lines.reduce((n, row) => n + (row.product ? row.product.sell_price * row.line.qty : 0), 0);
+  const productTotal = rows.reduce((n, row) => n + (row.product ? row.product.sell_price * row.line.qty : 0), 0);
+
+  // What would make the order fail, said before the button is pressed rather than after.
+  const problems = ready
+    ? rows.flatMap(({ line, product }) => {
+        const why = product ? stockProblem(product.stock_qty, line.qty) : "No longer in the shop.";
+        return why ? [{ code: line.code, name: product?.name ?? line.code, why, left: product?.stock_qty ?? 0 }] : [];
+      })
+    : [];
+  const blocked = !ready
+    ? failed
+      ? "We could not load your cart. Check your connection and try again."
+      : "Loading your cart…"
+    : problems.length > 0
+      ? "Fix these before ordering:"
+      : rows.reduce((n, row) => n + row.line.qty, 0) > MAX_PIECES
+        ? TOO_BIG
+        : null;
+
+  const began = useRef(false);
+  useEffect(() => {
+    if (began.current || !ready || rows.length === 0) return;
+    began.current = true;
+    trackPixel("InitiateCheckout", { value: productTotal, codes: rows.map((row) => row.line.code) });
+  }, [ready, rows, productTotal]);
 
   const refreshQuote = useCallback(
     (wantedCity: string, wantedCode: string) => {
@@ -219,7 +275,8 @@ export function CheckoutView() {
             <Check className="size-6" aria-hidden />
           </span>
           <p className="eyebrow mt-6">Order placed</p>
-          <h1 className="mt-2 font-serif text-4xl tracking-tight break-words sm:text-5xl">{placed.number}</h1>
+          <h1 className="mt-2 font-serif text-4xl tracking-tight break-words select-all sm:text-5xl">{placed.number}</h1>
+          <p className="mt-2 text-sm text-brand-ink/60">This is your order number. With your phone number it shows where your order is.</p>
           {placed.total != null && <p className="mt-3 text-lg tabular-nums">Total {rupees(placed.total)}</p>}
           {placed.giftApplied > 0 && (
             <p className="mt-1 text-brand-ink/65">
@@ -227,16 +284,20 @@ export function CheckoutView() {
             </p>
           )}
           {placed.giftError && <p role="alert" className="mt-4 rounded-xl bg-destructive/8 px-4 py-3 text-sm text-destructive">{placed.giftError}</p>}
+          <div className="mt-6 rounded-2xl bg-brand-paper p-5 ring-1 ring-brand-ink/8">
+            <p className="eyebrow">What happens next</p>
+            <ul className="mt-2 grid list-disc gap-1.5 ps-4 text-sm leading-relaxed">
+              <li>{`We may call or message ${placed.phone} to confirm the order.`}</li>
+              <li>We pack it and send it to your address.</li>
+              <li>{placed.due === 0 ? "It is already paid. There is nothing to give the rider." : "Pay the rider in cash when it arrives."}</li>
+            </ul>
+            <p className="mt-3 text-sm text-brand-ink/65">Something wrong in the order? <Link href="/contact" className="text-link">Tell us</Link> before it is sent.</p>
+          </div>
           {placed.repeatDays != null && (
             <p className="mt-4 text-sm leading-relaxed text-brand-ink/65">
-              We will place this order again every {placed.repeatDays === 7 ? "week" : placed.repeatDays === 14 ? "2 weeks" : "month"}, cash on delivery, at that day&apos;s prices. You can pause or stop it any time from the Track order page.
+              You asked for this every {placed.repeatDays === 7 ? "week" : placed.repeatDays === 14 ? "2 weeks" : "month"}. We confirm it with you first, and nothing repeats until then. You can stop it any time from the Track order page.
             </p>
           )}
-          <p className="mt-4 leading-relaxed text-brand-ink/65">
-            {placed.due === 0
-              ? "The team can see this order. Stock for these pieces has been taken off the shelf. It is paid, so we will pack it next."
-              : "The team can see this order. Stock for these pieces has been taken off the shelf. Pay the rider in cash when it arrives."}
-          </p>
           {placed.instructions && placed.due !== 0 && (
             <div className="mt-6 rounded-2xl bg-brand-paper p-5 ring-1 ring-brand-ink/8">
               <p className="eyebrow">How to pay</p>
@@ -247,6 +308,11 @@ export function CheckoutView() {
             <Link href={`/order?number=${encodeURIComponent(placed.number)}`} className={buttonVariants({ size: "lg" })}>
               Check this order
             </Link>
+            {placed.whatsapp && (
+              <a href={waLink(placed.whatsapp, `Assalam o alaikum, my order number is ${placed.number}.`)} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", size: "lg" })}>
+                Message us on WhatsApp
+              </a>
+            )}
             <Link href="/shop" className={buttonVariants({ variant: "outline", size: "lg" })}>
               Keep browsing
             </Link>
@@ -256,7 +322,7 @@ export function CheckoutView() {
     );
   }
 
-  if (empty) {
+  if (empty || (ready && rows.length === 0)) {
     return (
       <div className="store-wrap py-10 md:py-16">
         <div className="panel mx-auto flex max-w-2xl flex-col items-start p-6 sm:p-10">
@@ -284,12 +350,16 @@ export function CheckoutView() {
           className="flex min-w-0 flex-col gap-5"
           onSubmit={(e) => {
             e.preventDefault();
+            if (blocked) return;
             const data = new FormData(e.currentTarget);
+            const phone = pkMobile(String(data.get("phone") ?? ""));
+            if (!phone) return setError(PHONE_HELP);
+            if (badName(String(data.get("name") ?? "").trim())) return setError(NAME_HELP);
             setPending(true);
             setError(null);
             const payload = {
                 name: data.get("name"),
-                phone: data.get("phone"),
+                phone,
                 address: data.get("address"),
                 note,
                 method,
@@ -305,16 +375,13 @@ export function CheckoutView() {
             };
             void fetch("/api/store/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) })
               .then(async (res) => {
-                const body = (await res.json()) as { number?: string; total?: number; error?: string; due?: number; gift_applied?: number; gift_error?: string | null; instructions?: string | null; repeat_days?: number | null };
+                // A connection that drops part way counts as offline. An answer that is not JSON is a server fault.
+                const body = (await res.json().catch((err: unknown) => {
+                  if (err instanceof TypeError) throw err;
+                  return {};
+                })) as { number?: string; total?: number; error?: string; due?: number; gift_applied?: number; gift_error?: string | null; instructions?: string | null; repeat_days?: number | null; whatsapp?: string | null };
                 if (!res.ok || !body.number) throw new Error(body.error || "Could not place the order");
-                clearCart();
-                try {
-                  sessionStorage.removeItem(CHECKOUT_KEY);
-                } catch {
-                  // Private browsing. Nothing was kept.
-                }
-                trackPixel("Purchase", { value: body.total == null ? undefined : Number(body.total), id: body.number });
-                setPlaced({
+                const done: Placed = {
                   number: body.number,
                   total: body.total == null ? null : Number(body.total),
                   due: body.due == null ? null : Number(body.due),
@@ -322,21 +389,26 @@ export function CheckoutView() {
                   giftError: body.gift_error ?? null,
                   instructions: body.instructions ?? null,
                   repeatDays: body.repeat_days ?? null,
-                });
+                  phone,
+                  whatsapp: body.whatsapp ?? null,
+                };
+                keepPlaced(done);
+                endCheckout();
+                setPlaced(done);
+                clearCart();
+                trackPixel("Purchase", { value: done.total ?? undefined, id: done.number, codes: items.map((item) => item.code) });
               })
               .catch((err: unknown) => {
                 if (isOffline(err)) {
                   queueOrder(payload);
-                  try {
-                    sessionStorage.removeItem(CHECKOUT_KEY);
-                  } catch {
-                    // Private browsing. Nothing was kept.
-                  }
+                  endCheckout();
                   clearCart();
                   setQueued(true);
                   return;
                 }
                 setError(err instanceof Error ? err.message : "Could not place the order");
+                // Stock may be why. Reading it again shows which piece.
+                retry();
               })
               .finally(() => setPending(false));
           }}
@@ -357,8 +429,8 @@ export function CheckoutView() {
 
           <Section step={1} title="Contact">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Name" name="name" autoComplete="name" />
-              <Field label="Phone" name="phone" autoComplete="tel" inputMode="tel" onBlur={saveCheckout} />
+              <Field label="Name" name="name" autoComplete="name" maxLength={80} />
+              <Field label="Phone" name="phone" autoComplete="tel" inputMode="tel" maxLength={20} placeholder="0300 1234567" onBlur={saveCheckout} />
             </div>
             <label className="grid gap-1.5 text-sm font-medium">
               <span>Email <span className="font-normal text-muted-foreground">(optional, for order updates)</span></span>
@@ -387,7 +459,7 @@ export function CheckoutView() {
             )}
             <label className="grid gap-1.5 text-sm font-medium">
               <span>Address</span>
-              <textarea name="address" required rows={3} autoComplete="street-address" onBlur={saveCheckout} className={cn(fieldClass, "h-auto min-h-24 py-3 leading-relaxed font-normal")} />
+              <textarea name="address" required rows={3} maxLength={500} autoComplete="street-address" onBlur={saveCheckout} className={cn(fieldClass, "h-auto min-h-24 py-3 leading-relaxed font-normal")} />
             </label>
           </Section>
 
@@ -431,16 +503,41 @@ export function CheckoutView() {
                   <option value="14">Every 2 weeks</option>
                   <option value="30">Every month</option>
                 </select>
-                <span className="text-xs leading-relaxed font-normal text-muted-foreground">For things you buy regularly. Each repeat is a new cash-on-delivery order; you can pause or stop it any time from the Track order page.</span>
+                <span className="text-xs leading-relaxed font-normal text-muted-foreground">For things you buy regularly. We confirm with you before the first repeat. Each one is a new cash on delivery order, and you can stop it from the Track order page.</span>
               </label>
             )}
           </Section>
 
+          {blocked && (
+            <div role="status" className="rounded-2xl bg-brand-paper px-4 py-3 text-sm ring-1 ring-brand-ink/10">
+              <p>{blocked}</p>
+              {failed && !ready && <Button type="button" variant="outline" size="sm" className="mt-2" onClick={retry}>Try again</Button>}
+              {problems.length > 0 && (
+                <ul className="mt-2 grid gap-2">
+                  {problems.map((problem) => (
+                    <li key={problem.code} className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="min-w-0">{problem.name}: {problem.why}</span>
+                      <Button type="button" variant="outline" size="sm" onClick={() => setQty(problem.code, problem.left)}>
+                        {problem.left > 0 ? `Make it ${problem.left}` : "Remove"}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           {error && <p role="alert" className="rounded-2xl bg-destructive/8 px-4 py-3 text-sm text-destructive ring-1 ring-destructive/20">{error}</p>}
-          <Button type="submit" variant="brand" size="lg" disabled={pending || items.length === 0} className="h-14 w-full text-base tabular-nums">
+          <Button type="submit" variant="brand" size="lg" disabled={pending || blocked !== null} className="h-14 w-full text-base tabular-nums">
             {pending ? "Placing…" : `Place order · ${rupees(toPay)}`}
           </Button>
-          <p className="text-sm leading-relaxed text-brand-ink/55">The order is saved for the team. You pay the rider in cash when it arrives. Stock comes off the product until the order is cancelled.</p>
+          <p className="text-sm leading-relaxed text-brand-ink/55">You pay the rider in cash when it arrives. We may call or message you to confirm the order.</p>
+          <p className="text-xs leading-relaxed text-brand-ink/55">
+            What you type here is saved as you go, so we can help you finish an order. See our{" "}
+            <Link href="/terms" target="_blank" className="text-link">Terms</Link>,{" "}
+            <Link href="/returns" target="_blank" className="text-link">Returns</Link> and{" "}
+            <Link href="/privacy" target="_blank" className="text-link">Privacy</Link> pages.
+          </p>
+          {guardian && <p className="text-xs leading-relaxed text-brand-ink/55">Under 18? Please order with a parent or guardian, using their phone number.</p>}
         </form>
 
         <aside className="panel order-first min-w-0 p-5 sm:p-6 lg:sticky lg:top-28 lg:order-last">
@@ -454,7 +551,7 @@ export function CheckoutView() {
           </button>
           <div className={cn("lg:block", showLines ? "block" : "hidden")}>
             <ul className="mt-4 grid gap-4 text-sm">
-              {lines.map(({ line, product }) => (
+              {rows.map(({ line, product }) => (
                 <li key={line.code} className="flex items-center gap-3">
                   {product ? (
                     <ProductThumb product={product} className="size-14 rounded-xl ring-1 ring-brand-ink/8" />

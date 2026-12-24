@@ -30,7 +30,7 @@ type Tracking = {
 };
 
 type Found = { number: string; status: string; paid: boolean; total: number; items: Line[]; tracking?: Tracking | null };
-type Repeat = { id: string; items: { code: string; qty: number }[]; every_days: number; next_on: string; status: "active" | "paused" };
+type Repeat = { id: string; items: { code: string; qty: number }[]; every_days: number; next_on: string; status: "active" | "paused"; waiting?: boolean };
 type Past = { number: string; status: string; paid: boolean; total: number; created_at: string };
 
 const STATUS: Record<string, string> = {
@@ -226,12 +226,14 @@ export function OrderLookup({ initialNumber }: { initialNumber: string }) {
                         {(Array.isArray(repeat.items) ? repeat.items : []).map((item) => `${item.qty} × ${item.code}`).join(", ")}
                         {" · "}
                         {repeat.every_days === 7 ? "every week" : repeat.every_days === 14 ? "every 2 weeks" : repeat.every_days === 30 ? "every month" : `every ${repeat.every_days} days`}
-                        {repeat.status === "active" ? ` · next on ${repeat.next_on}` : " · paused"}
+                        {repeat.status === "active" ? ` · next on ${repeat.next_on}` : repeat.waiting ? " · waiting for us to confirm it with you" : " · paused"}
                       </p>
                       <p className="mt-3 flex flex-wrap gap-2">
-                        <Button type="button" variant="outline" size="sm" onClick={() => setRepeatStatus(repeat.id, repeat.status === "active" ? "paused" : "active")}>
-                          {repeat.status === "active" ? "Pause" : "Resume"}
-                        </Button>
+                        {!repeat.waiting && (
+                          <Button type="button" variant="outline" size="sm" onClick={() => setRepeatStatus(repeat.id, repeat.status === "active" ? "paused" : "active")}>
+                            {repeat.status === "active" ? "Pause" : "Resume"}
+                          </Button>
+                        )}
                         <Button type="button" variant="destructive" size="sm" onClick={() => { if (window.confirm("Stop this repeat order for good?")) setRepeatStatus(repeat.id, "ended"); }}>
                           Stop for good
                         </Button>

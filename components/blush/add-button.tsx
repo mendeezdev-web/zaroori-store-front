@@ -26,7 +26,7 @@ export function BlushAdd({ code, name, price, className }: { code: string; name:
         )}
         onClick={() => {
           addToCart(code, 1);
-          trackPixel("AddToCart", { value: price });
+          trackPixel("AddToCart", { value: price, codes: [code] });
           setAdded(true);
           if (timer.current) clearTimeout(timer.current);
           timer.current = setTimeout(() => setAdded(false), 1700);

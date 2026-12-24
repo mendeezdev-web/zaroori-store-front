@@ -20,9 +20,10 @@ export default async function PrivacyPage() {
       lede="Checkout asks for a name, a phone number, and an address, and an email if you want order updates. That is what we keep, with the products and the payment method you picked."
     >
       <div className={PROSE}>
-        <p>A note left on the contact page stays in this browser until you check out or clear the cart. It is not sent to us until it rides along on the order.</p>
+        <p>A message sent from the contact page, or a request to be told when something is back, reaches our team with the name and phone you typed, so we can reply.</p>
         <p>Staff who pack orders can read those fields. Buy prices, vendors, and margins stay on the team dashboard and are not on this site.</p>
         <p>If you fill in the checkout and do not finish, the name, phone, address and cart you entered are kept so the team can ask whether you still want the order.</p>
+        <p>To stop fake orders and guessing at order numbers, we count tries against a scrambled form of your internet address and phone number. The counts are cleared after a few days.</p>
         <p>We count visits to the site with a random number kept in your browser tab. It records which pages were opened, the site you came from, the campaign named in the link you followed, and the city your network reports. It does not carry your name, phone, or address.</p>
         <p>If you give an email at checkout we use it to send updates about that order. If you send a transaction number after paying, it is kept on the order so we can match your payment. A review you write shows the name you typed, once we have read it.</p>
         {adCompanies.length > 0 && (
